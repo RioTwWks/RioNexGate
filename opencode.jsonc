@@ -12,15 +12,14 @@
       "data/**"
     ]
   },
-  "permission": {
-    "bash": {
-      "go test*": "allow",
-      "go vet*": "allow",
-      "npm --prefix frontend run build*": "allow",
-      "npx --prefix frontend tsc*": "allow",
-      "npx --prefix e2e playwright test*": "ask",
-      "./scripts/restore.sh*": "deny",
-      "./scripts/letsencrypt.sh*": "deny"
-    }
-  }
+  "permissions": [
+    { "action": "shell", "resource": "go test*", "effect": "allow" },
+    { "action": "shell", "resource": "go vet*", "effect": "allow" },
+    { "action": "shell", "resource": "npm --prefix frontend run build*", "effect": "allow" },
+    { "action": "shell", "resource": "npx --prefix frontend tsc*", "effect": "allow" },
+    { "action": "shell", "resource": "npx --prefix e2e playwright test*", "effect": "ask" },
+    { "action": "shell", "resource": "./scripts/restore.sh*", "effect": "deny" },
+    { "action": "shell", "resource": "./scripts/backup.sh*", "effect": "ask" },
+    { "action": "shell", "resource": "./scripts/letsencrypt.sh*", "effect": "deny" }
+  ]
 }
