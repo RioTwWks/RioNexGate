@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "docs/skadi.md",
+    "docs/stealth.md"
+  ],
+  "watcher": {
+    "ignore": [
+      "frontend/node_modules/**",
+      "frontend/dist/**",
+      "e2e/node_modules/**",
+      "data/**"
+    ]
+  },
+  "permission": {
+    "bash": {
+      "go test*": "allow",
+      "go vet*": "allow",
+      "npm --prefix frontend run build*": "allow",
+      "npx --prefix frontend tsc*": "allow",
+      "npx --prefix e2e playwright test*": "ask",
+      "./scripts/restore.sh*": "deny",
+      "./scripts/letsencrypt.sh*": "deny"
+    }
+  }
+}
