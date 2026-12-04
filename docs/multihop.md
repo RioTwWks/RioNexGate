@@ -671,6 +671,9 @@ Requires a valid TLS certificate on the EU inbound matching `sni`. Less common f
 | `network` | No | `tcp` | `tcp` or `xhttp` (`NetworkOrDefault()`) |
 | `path` | For XHTTP | — | XHTTP path (must match EU inbound) |
 | `mode` | For XHTTP | — | XHTTP mode, typically `stream-one` |
+| `hysteria2_port` | For Hysteria2 reserve | — | Exit Hysteria2 UDP port (direct EU reserve) |
+| `hysteria2_obfs_password` | For Hysteria2 reserve | — | Salamander obfs password on the exit |
+| `hysteria2_uuid` | For Hysteria2 reserve | — | Reserve auth identity (userpass username/password) on the exit |
 
 Schema source: [`backend/internal/models/node.go`](../backend/internal/models/node.go).
 
@@ -1248,7 +1251,7 @@ A: Prefix `exit-` plus node `name` field (`OutboundTag()`).
 A: No. `singbox.json.tmpl` ignores `Multihop` data. Use Xray on entry.
 
 **Q: Can I run multi-hop with AWG (WireGuard)?**  
-A: No. AWG is a separate client transport; multihop chains are Xray VLESS server-side routes.
+A: AWG runs on the entry and egresses from the entry country (it does not chain through exits). For an exit-side UDP reserve use the Hysteria2 reserve (exit `credentials.hysteria2_*`).
 
 **Q: Will fragmentation help on the RU Reality inbound?**  
 A: No. Fragmentation applies only to the optional TLS inbound due to an upstream Xray bug. See [Limitations](#limitations).
@@ -1263,7 +1266,7 @@ A: Enable multihop, register exit, assign users, reload. Client links unchanged 
 | Limitation | Detail |
 |------------|--------|
 | **sing-box** | `generateSingboxConfig` passes `Multihop` to template but `singbox.json.tmpl` does not render chain outbounds. Entry must use `core.type: xray`. |
-| **AWG + multi-hop** | AmneziaWG (`core.stealth.awg`) is an alternate client transport. It does not integrate with VLESS chain routing. Disable AWG for multihop deployments. |
+| **AWG + multi-hop** | AmneziaWG (`core.stealth.awg`) runs on the entry server and egresses from the entry country; it does not relay through exit chains. Use the Hysteria2 reserve (exit `credentials.hysteria2_*`) for an exit-side UDP reserve. |
 | **Fragmentation + Reality** | `FragmentationRealityLimitation` in code: Xray `finalmask.fragment` on REALITY inbounds crashes the process (confirmed through v26.7.28). Fragmentation is emitted only on optional VLESS+TLS inbound. |
 | **TCP-only health** | `/api/nodes/{id}/health` does not validate VLESS, UUID, or Reality handshake. |
 | **UI credentials fields** | Node form exposes UUID, public key, short ID only. Full JSON (flow, network, path) via API. |
@@ -1393,6 +1396,55 @@ Matching RU exit node: `port: 443`, credentials with `network: xhttp`, `path`, `
 | EU Reality key compromised | `xray x25519` new keys; update EU config and RU exit credentials |
 | Wrong egress country | Check user `exit_node_id`; verify exit node region and EU server location |
 | Mass user wrong exit | `PUT /users/{id}/chain` with `clear: true` to use auto; fix exit priorities |
+
+---
+
+## UDP reserves and multi-hop (Hysteria2 / AmneziaWG)
+
+The VLESS chain handles the primary client → entry → exit path. RioNexGate also
+supports two UDP reserves that keep a client online when that primary path is
+blocked or the entry is down.
+
+### Hysteria2 reserve on the exit (recommended for multi-hop)
+
+A Hysteria2 reserve lives on the **exit** server and lets the client connect
+directly to the EU host, bypassing the entry. This survives both an entry-side
+DPI block and an entry outage.
+
+Setup:
+
+1. On each EU exit, enable `core.stealth.hysteria2` (see
+   [stealth.md](stealth.md)) with a Salamander `obfs_password`, and create a
+   reserve user whose UUID is the reserve identity.
+2. On the RU panel, add the reserve parameters to that exit node's
+   `credentials`:
+   ```json
+   {
+     "uuid": "relay-uuid",
+     "hysteria2_port": 443,
+     "hysteria2_obfs_password": "same-obfs-password-as-eu",
+     "hysteria2_uuid": "reserve-user-uuid"
+   }
+   ```
+3. After reload, the subscription lists a `hysteria2://` link per exit pointing
+   at the **EU host** (not the entry). All users bound to that exit share the
+   reserve identity — exactly like the shared relay UUID.
+
+### AmneziaWG reserve on the entry
+
+AWG uses per-user WireGuard keys generated in the entry panel's database, so the
+AWG reserve stays on the **entry** server and egresses from the entry country.
+It is attached once per subscription (not duplicated per exit).
+
+### Resulting multihop subscription
+
+```
+#NL-vision      vless://…@ru.example.com…      (RU → NL)
+#DE-vision      vless://…@ru.example.com…      (RU → DE)
+#NL-hysteria2   hysteria2://…@nl.example.com…  (direct EU)
+#DE-hysteria2   hysteria2://…@de.example.com…  (direct EU)
+#awg-reserve    awg://…                         (RU)
+```
 
 ---
 
