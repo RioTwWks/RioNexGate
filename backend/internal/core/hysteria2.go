@@ -32,9 +32,9 @@ type hysteria2TemplateData struct {
 }
 
 // BuildHysteria2ServerConfig renders the native Hysteria2 server YAML for the
-// reserve inbound. Auth is userpass keyed per-user: username = email, password
-// = UUID (deterministic, no extra stored secret). Salamander obfs uses the
-// configured shared password.
+// reserve inbound. Auth is userpass keyed per-user: username = password = UUID
+// (the email cannot be a map key — Hysteria2's koanf parser treats "." as a
+// nesting delimiter). Salamander obfs uses the configured shared password.
 func BuildHysteria2ServerConfig(h2 *config.StealthHysteria2Config, users []models.User) ([]byte, error) {
 	if h2 == nil || !h2.Enabled {
 		return nil, fmt.Errorf("hysteria2 not enabled")

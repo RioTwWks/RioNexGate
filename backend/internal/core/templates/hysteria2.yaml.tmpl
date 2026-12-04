@@ -8,7 +8,7 @@ auth:
   type: userpass
   userpass:
 {{- range .Users}}
-    {{yamlString .Email}}: {{yamlString .UUID}}
+    {{yamlString .UUID}}: {{yamlString .UUID}}
 {{- end}}
 
 obfs:

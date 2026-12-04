@@ -1,10 +1,13 @@
 package core
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"rionexgate/internal/config"
 	"rionexgate/internal/models"
@@ -21,7 +24,7 @@ func TestBuildHysteria2ServerConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(out)
-	for _, want := range []string{`listen: ":443"`, "type: userpass", "type: salamander", "obfs-pass", `"a@b.c": "uuid-1"`, `cert: "cert.pem"`, `key: "key.pem"`} {
+	for _, want := range []string{`listen: ":443"`, "type: userpass", "type: salamander", "obfs-pass", `"uuid-1": "uuid-1"`, `cert: "cert.pem"`, `key: "key.pem"`} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("config missing %q:\n%s", want, s)
 		}
@@ -39,7 +42,7 @@ func TestBuildHysteria2ServerConfigRequiresObfs(t *testing.T) {
 func TestBuildHysteria2Link(t *testing.T) {
 	h2 := testHysteria2Config()
 	link := buildHysteria2Link("h.example", models.User{Email: "a@b.c", UUID: "uuid-1"}, &h2)
-	for _, want := range []string{"hysteria2://", "a@b.c:uuid-1@h.example:443", "obfs=salamander", "obfs-password=obfs-pass", "insecure=1"} {
+	for _, want := range []string{"hysteria2://", "uuid-1:uuid-1@h.example:443", "obfs=salamander", "obfs-password=obfs-pass", "insecure=1"} {
 		if !strings.Contains(link, want) {
 			t.Fatalf("link %q missing %q", link, want)
 		}
@@ -106,5 +109,57 @@ func TestYAMLStringEscapes(t *testing.T) {
 	got := yamlString(`a"b\c` + "\n")
 	if got != `"a\"b\\c\n"` {
 		t.Fatalf("unexpected escape: %q", got)
+	}
+}
+
+func hysteriaBinary() string {
+	if p := strings.TrimSpace(os.Getenv("HYSTERIA_BIN")); p != "" {
+		return p
+	}
+	p, err := exec.LookPath("hysteria")
+	if err != nil {
+		return ""
+	}
+	return p
+}
+
+// TestHysteria2ConfigValidate runs the real hysteria binary against a generated
+// config. Hysteria2 has no `check` subcommand, so we start `hysteria server` and
+// assert it stays alive until a short timeout (an invalid config makes it exit
+// immediately with a non-zero code and an error on stderr).
+func TestHysteria2ConfigValidate(t *testing.T) {
+	if os.Getenv("CI") == "" && os.Getenv("RUN_HYSTERIA_TEST") == "" {
+		t.Skip("set RUN_HYSTERIA_TEST=1 or run in CI to validate with hysteria binary")
+	}
+	bin := hysteriaBinary()
+	if bin == "" {
+		t.Skip("hysteria binary not in PATH (set HYSTERIA_BIN)")
+	}
+
+	h2 := testHysteria2Config()
+	h2.Port = 18443 // unprivileged port — the test validates config parsing, not privileged bind
+	users := []models.User{{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", Email: "test@example.com"}}
+	data, err := BuildHysteria2ServerConfig(&h2, users)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	// cert/key basenames in the config resolve against the process CWD.
+	if err := EnsureHysteria2TLS(filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(cfgPath, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "server", "-c", cfgPath, "--disable-update-check")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() == nil {
+		t.Fatalf("hysteria server exited before timeout (config invalid?): %v\n%s", err, out)
 	}
 }

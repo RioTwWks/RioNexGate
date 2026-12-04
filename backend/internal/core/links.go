@@ -125,9 +125,10 @@ func buildVMessLink(host string, port int, user models.User) string {
 }
 
 // buildHysteria2Link builds a hysteria2:// URI for the UDP reserve inbound.
-// auth=userpass: username = email, password = UUID (matches server YAML).
-// Salamander obfs uses the configured shared password; insecure=1 because the
-// reserve uses a self-signed certificate by default.
+// auth=userpass: username and password are both the user UUID (the email cannot
+// be used as a username — Hysteria2's koanf config parser treats "." in map keys
+// as a nesting delimiter). Salamander obfs uses the configured shared password;
+// insecure=1 because the reserve uses a self-signed certificate by default.
 func buildHysteria2Link(host string, user models.User, h2 *config.StealthHysteria2Config) string {
 	if h2 == nil || !h2.Enabled {
 		return ""
@@ -138,7 +139,7 @@ func buildHysteria2Link(host string, user models.User, h2 *config.StealthHysteri
 	params.Set("insecure", "1")
 	fragment := url.PathEscape(user.Email)
 	return fmt.Sprintf("hysteria2://%s:%s@%s:%d?%s#%s",
-		user.Email, user.UUID, host, h2.PortOrDefault(), params.Encode(), fragment)
+		user.UUID, user.UUID, host, h2.PortOrDefault(), params.Encode(), fragment)
 }
 
 func buildTrojanLink(host string, port int, user models.User) string {

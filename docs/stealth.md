@@ -223,7 +223,7 @@ core:
       config_path: "./data/hysteria2/config.yaml"
 ```
 
-- **Auth** is per-user `userpass`: username = user email, password = user UUID.
+- **Auth** is per-user `userpass`: username = password = user UUID (the email can't be a map key — Hysteria2's config parser treats `.` as a nesting delimiter).
 - **Obfuscation** is `salamander` with the configured `obfs_password` (required — the inbound won't start without it).
 - **TLS** is mandatory for Hysteria2. Leave `cert_path`/`key_path` empty (or pointing at missing files) to auto-generate a self-signed ECDSA P-256 pair on reload; clients connect with `insecure=1`. Point them at your own cert (e.g. Let's Encrypt) to drop `insecure`.
 
