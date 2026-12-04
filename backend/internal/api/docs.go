@@ -48,6 +48,6 @@ func (h *Handler) SwaggerUI(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) ListProtocols(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string][]string{
-		"protocols": {"vless", "vmess", "trojan"},
+		"protocols": {"vless", "vmess", "trojan", "hysteria2", "amneziawg"},
 	})
 }

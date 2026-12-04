@@ -1,0 +1,17 @@
+listen: ":{{.Port}}"
+
+tls:
+  cert: {{yamlString .CertPath}}
+  key: {{yamlString .KeyPath}}
+
+auth:
+  type: userpass
+  userpass:
+{{- range .Users}}
+    {{yamlString .Email}}: {{yamlString .UUID}}
+{{- end}}
+
+obfs:
+  type: salamander
+  salamander:
+    password: {{yamlString .ObfsPassword}}

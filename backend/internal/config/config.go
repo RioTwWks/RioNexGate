@@ -108,6 +108,7 @@ type StealthConfig struct {
 	TLS           StealthTLSConfig           `mapstructure:"tls"`
 	Fragmentation StealthFragmentationConfig `mapstructure:"fragmentation"`
 	AWG           StealthAWGConfig           `mapstructure:"awg"`
+	Hysteria2     StealthHysteria2Config     `mapstructure:"hysteria2"`
 }
 
 type StealthRealityConfig struct {
@@ -240,6 +241,13 @@ func Load() (*Config, error) {
 	v.SetDefault("core.stealth.awg.h3", int64(641212874))
 	v.SetDefault("core.stealth.awg.h4", int64(3523276991))
 	v.SetDefault("core.stealth.awg.tag", "awg-reserve")
+	v.SetDefault("core.stealth.hysteria2.enabled", false)
+	v.SetDefault("core.stealth.hysteria2.port", 443)
+	v.SetDefault("core.stealth.hysteria2.obfs_password", "")
+	v.SetDefault("core.stealth.hysteria2.cert_path", "./data/hysteria2/cert.pem")
+	v.SetDefault("core.stealth.hysteria2.key_path", "./data/hysteria2/key.pem")
+	v.SetDefault("core.stealth.hysteria2.config_path", "./data/hysteria2/config.yaml")
+	v.SetDefault("core.stealth.hysteria2.tag", "hysteria2-udp")
 	v.SetDefault("core.multihop.enabled", false)
 	v.SetDefault("core.multihop.local_role", "entry")
 

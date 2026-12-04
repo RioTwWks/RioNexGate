@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -99,6 +100,7 @@ func (m *manager) Reload() error {
 	}
 	log.Printf("core config written to %s (%d panel users, %d inbound clients)", path, len(users), len(inboundUsers))
 	_ = m.reloadAWGConfig(users)
+	_ = m.reloadHysteria2Config(users)
 	return nil
 }
 
@@ -124,6 +126,16 @@ func (m *manager) reloadAWGConfig(users []models.User) error {
 	data, err := BuildAWGServerConfig(awg, users, peers); if err != nil { return err }
 	p := awg.ConfigPathOrDefault(); if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { return err }
 	return os.WriteFile(p, data, 0o600)
+}
+
+func (m *manager) reloadHysteria2Config(users []models.User) error {
+	stealth := &m.cfg.Core.Stealth
+	if !stealth.Hysteria2Active() { return nil }
+	h2 := &stealth.Hysteria2
+	if err := EnsureHysteria2TLS(h2.CertPathOrDefault(), h2.KeyPathOrDefault()); err != nil { return err }
+	data, err := BuildHysteria2ServerConfig(h2, users); if err != nil { return err }
+	p := h2.ConfigPathOrDefault(); if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { return err }
+	return writeConfigAtomic(p, data)
 }
 
 func (m *manager) GetStats(userID string) (float64, error) {
@@ -152,6 +164,20 @@ func (m *manager) GetClientLink(userID string, protocol string) (string, error) 
 		if len(profiles) > 0 {
 			return profiles[0].Link, nil
 		}
+	}
+	if strings.EqualFold(protocol, "awg") {
+		if !m.cfg.Core.Stealth.AWGActive() {
+			return "", fmt.Errorf("awg not enabled")
+		}
+		peer, err := m.db.EnsureWireGuardPeer(user.ID, m.cfg.Core.Stealth.AWG.SubnetOrDefault())
+		if err != nil {
+			return "", err
+		}
+		ini := BuildAWGClientConfig(ep.Host, &m.cfg.Core.Stealth.AWG, peer)
+		if ini == "" {
+			return "", fmt.Errorf("awg not configured")
+		}
+		return BuildAWGURILink(ini), nil
 	}
 	link := GetClientLink(ep.Host, ep.Port, *user, protocol, &m.cfg.Core.Stealth)
 	return link, nil

@@ -124,6 +124,23 @@ func buildVMessLink(host string, port int, user models.User) string {
 	return "vmess://" + base64.StdEncoding.EncodeToString(raw)
 }
 
+// buildHysteria2Link builds a hysteria2:// URI for the UDP reserve inbound.
+// auth=userpass: username = email, password = UUID (matches server YAML).
+// Salamander obfs uses the configured shared password; insecure=1 because the
+// reserve uses a self-signed certificate by default.
+func buildHysteria2Link(host string, user models.User, h2 *config.StealthHysteria2Config) string {
+	if h2 == nil || !h2.Enabled {
+		return ""
+	}
+	params := url.Values{}
+	params.Set("obfs", "salamander")
+	params.Set("obfs-password", h2.ObfsPassword)
+	params.Set("insecure", "1")
+	fragment := url.PathEscape(user.Email)
+	return fmt.Sprintf("hysteria2://%s:%s@%s:%d?%s#%s",
+		user.Email, user.UUID, host, h2.PortOrDefault(), params.Encode(), fragment)
+}
+
 func buildTrojanLink(host string, port int, user models.User) string {
 	params := url.Values{}
 	params.Set("allowInsecure", "1")
@@ -177,6 +194,11 @@ func GetClientLink(host string, port int, user models.User, protocol string, ste
 		return buildVMessLink(host, port, user)
 	case "trojan":
 		return buildTrojanLink(host, port, user)
+	case "hysteria2":
+		if stealth != nil && stealth.Hysteria2Active() {
+			return buildHysteria2Link(host, user, &stealth.Hysteria2)
+		}
+		return ""
 	default:
 		return primaryVLESSStealthLink(host, port, user, stealth)
 	}
@@ -188,7 +210,7 @@ func GetClientLinkProfiles(host string, port int, user models.User, stealth *con
 	if remarkBase == "" {
 		remarkBase = user.Email
 	}
-	if stealth == nil || (!stealth.IsActive() && !stealth.AWGActive()) {
+	if stealth == nil || (!stealth.IsActive() && !stealth.AWGActive() && !stealth.Hysteria2Active()) {
 		return []LinkProfile{{Profile: "legacy-tcp", Transport: "tcp", Priority: 1, Port: port, Link: buildVLESSLink(host, port, user)}}
 	}
 	var profiles []LinkProfile
@@ -223,6 +245,14 @@ func GetClientLinkProfiles(host string, port int, user models.User, stealth *con
 	if stealth.AWGActive() && peer != nil {
 		ini := BuildAWGClientConfig(host, &stealth.AWG, peer)
 		profiles = append(profiles, LinkProfile{Profile: "awg-udp-reserve", Transport: "awg", Priority: priority, Port: stealth.AWG.PortOrDefault(), Tags: "awg-reserve,udp", Link: BuildAWGURILink(ini), Config: ini})
+	}
+	if stealth.Hysteria2Active() {
+		profiles = append(profiles, LinkProfile{
+			Profile: "hysteria2-udp", Transport: "hysteria2", Priority: priority,
+			Port: stealth.Hysteria2.PortOrDefault(), Tags: "hysteria2-reserve,udp",
+			Link: buildHysteria2Link(host, user, &stealth.Hysteria2),
+		})
+		priority++
 	}
 	if len(profiles) == 0 {
 		return []LinkProfile{{Profile: "legacy-tcp", Transport: "tcp", Priority: 1, Port: port, Link: buildVLESSLink(host, port, user)}}

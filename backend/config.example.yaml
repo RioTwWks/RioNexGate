@@ -112,6 +112,16 @@ core:
       h3: 641212874
       h4: 3523276991
       tag: awg-reserve
+    hysteria2:
+      enabled: false
+      port: 443                       # UDP — coexists with Xray TCP/443
+      obfs_password: "REPLACE_WITH_SALAMANDER_OBFS_PASSWORD"
+      # TLS cert/key; leave empty or missing files to auto-generate a
+      # self-signed pair on reload (clients use insecure=1).
+      cert_path: "./data/hysteria2/cert.pem"
+      key_path: "./data/hysteria2/key.pem"
+      config_path: "./data/hysteria2/config.yaml"
+      tag: hysteria2-udp
 
 telegram:
   bot_token: "${TELEGRAM_BOT_TOKEN}"

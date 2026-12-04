@@ -1,0 +1,110 @@
+package core
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"rionexgate/internal/config"
+	"rionexgate/internal/models"
+)
+
+func testHysteria2Config() config.StealthHysteria2Config {
+	return config.StealthHysteria2Config{Enabled: true, Port: 443, ObfsPassword: "obfs-pass"}
+}
+
+func TestBuildHysteria2ServerConfig(t *testing.T) {
+	h2 := testHysteria2Config()
+	out, err := BuildHysteria2ServerConfig(&h2, []models.User{{Email: "a@b.c", UUID: "uuid-1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	for _, want := range []string{`listen: ":443"`, "type: userpass", "type: salamander", "obfs-pass", `"a@b.c": "uuid-1"`} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("config missing %q:\n%s", want, s)
+		}
+	}
+}
+
+func TestBuildHysteria2ServerConfigRequiresObfs(t *testing.T) {
+	h2 := testHysteria2Config()
+	h2.ObfsPassword = ""
+	if _, err := BuildHysteria2ServerConfig(&h2, nil); err == nil {
+		t.Fatal("expected error for empty obfs_password")
+	}
+}
+
+func TestBuildHysteria2Link(t *testing.T) {
+	h2 := testHysteria2Config()
+	link := buildHysteria2Link("h.example", models.User{Email: "a@b.c", UUID: "uuid-1"}, &h2)
+	for _, want := range []string{"hysteria2://", "a@b.c:uuid-1@h.example:443", "obfs=salamander", "obfs-password=obfs-pass", "insecure=1"} {
+		if !strings.Contains(link, want) {
+			t.Fatalf("link %q missing %q", link, want)
+		}
+	}
+}
+
+func TestGetClientLinkProfilesWithHysteria2(t *testing.T) {
+	s := testStealthConfig()
+	s.Hysteria2 = testHysteria2Config()
+	p := GetClientLinkProfiles("h", 443, models.User{Email: "u", UUID: "uuid-1"}, s, nil, nil, nil, "")
+	found := false
+	for _, pr := range p {
+		if pr.Transport == "hysteria2" {
+			found = true
+			if !strings.HasPrefix(pr.Link, "hysteria2://") {
+				t.Fatalf("bad link: %s", pr.Link)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no hysteria2 profile: %+v", p)
+	}
+}
+
+func TestBuildSubscriptionWithHysteria2(t *testing.T) {
+	s := testStealthConfig()
+	s.Hysteria2 = testHysteria2Config()
+	for _, l := range BuildSubscriptionLinks("h", 443, models.User{Email: "u", UUID: "uuid-1"}, s, nil, nil, nil, nil, "xray") {
+		if strings.HasPrefix(l, "hysteria2://") {
+			return
+		}
+	}
+	t.Fatal("no hysteria2 line in subscription")
+}
+
+func TestGetClientLinkHysteria2Proto(t *testing.T) {
+	s := testStealthConfig()
+	s.Hysteria2 = testHysteria2Config()
+	link := GetClientLink("h", 443, models.User{Email: "u", UUID: "uuid-1"}, "hysteria2", s)
+	if !strings.HasPrefix(link, "hysteria2://") {
+		t.Fatalf("expected hysteria2 link, got %q", link)
+	}
+}
+
+func TestEnsureHysteria2TLS(t *testing.T) {
+	dir := t.TempDir()
+	cert := filepath.Join(dir, "cert.pem")
+	key := filepath.Join(dir, "key.pem")
+	if err := EnsureHysteria2TLS(cert, key); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{cert, key} {
+		if _, err := os.Stat(f); err != nil {
+			t.Fatalf("missing %s: %v", f, err)
+		}
+	}
+	// Second call must be a no-op (files already exist).
+	if err := EnsureHysteria2TLS(cert, key); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestYAMLStringEscapes(t *testing.T) {
+	got := yamlString(`a"b\c` + "\n")
+	if got != `"a\"b\\c\n"` {
+		t.Fatalf("unexpected escape: %q", got)
+	}
+}
