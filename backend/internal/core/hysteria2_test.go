@@ -21,7 +21,7 @@ func TestBuildHysteria2ServerConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(out)
-	for _, want := range []string{`listen: ":443"`, "type: userpass", "type: salamander", "obfs-pass", `"a@b.c": "uuid-1"`} {
+	for _, want := range []string{`listen: ":443"`, "type: userpass", "type: salamander", "obfs-pass", `"a@b.c": "uuid-1"`, `cert: "cert.pem"`, `key: "key.pem"`} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("config missing %q:\n%s", want, s)
 		}

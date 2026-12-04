@@ -44,8 +44,8 @@ func BuildHysteria2ServerConfig(h2 *config.StealthHysteria2Config, users []model
 	}
 	data := hysteria2TemplateData{
 		Port:         h2.PortOrDefault(),
-		CertPath:     h2.CertPathOrDefault(),
-		KeyPath:      h2.KeyPathOrDefault(),
+		CertPath:     filepath.Base(h2.CertPathOrDefault()),
+		KeyPath:      filepath.Base(h2.KeyPathOrDefault()),
 		ObfsPassword: h2.ObfsPassword,
 		Users:        users,
 	}

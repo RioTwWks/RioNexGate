@@ -2,7 +2,7 @@
 ROOT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 DOCKER_COMPOSE := $(ROOT)scripts/docker-compose.sh
 
-.PHONY: build up down dev dev-cores dev-cores-singbox dev-cores-skadi dev-local docker-doctor test clean migrate init logs docker-check
+.PHONY: build up down dev dev-cores dev-cores-singbox dev-cores-skadi dev-hysteria2 dev-local docker-doctor test clean migrate init logs docker-check
 
 init:
 	@if [ ! -f backend/config.yaml ]; then \
@@ -14,7 +14,7 @@ init:
 		echo "backend/config.yaml already exists (not overwritten)"; \
 	fi
 	cp -n .env.example .env 2>/dev/null || true
-	mkdir -p data/xray data/sing-box data/skadi data/awg data/nginx/ssl backups
+	mkdir -p data/xray data/sing-box data/skadi data/awg data/hysteria2 data/nginx/ssl backups
 	@chmod 640 backend/config.yaml 2>/dev/null || true
 	@chmod 700 data backups 2>/dev/null || true
 	@# Backend container runs as uid 1000 — ensure data/ is writable.
@@ -52,6 +52,9 @@ dev-cores-singbox: docker-check
 
 dev-cores-skadi: docker-check
 	$(DOCKER_COMPOSE) --profile cores up -d --build skadi-core
+
+dev-hysteria2: docker-check
+	$(DOCKER_COMPOSE) --profile hysteria2 up -d --build hysteria2
 
 dev-local:
 	@echo "Local development without Docker:"

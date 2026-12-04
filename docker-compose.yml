@@ -165,3 +165,22 @@ services:
     volumes: ["./data/awg:/etc/amneziawg"]
     ports: ["${AWG_PORT:-51820}:51820/udp"]
     restart: unless-stopped
+
+  hysteria2:
+    profiles: ["hysteria2"]
+    build:
+      context: .
+      dockerfile: Dockerfile.hysteria
+      args:
+        HYSTERIA_VERSION: ${HYSTERIA_VERSION:-2.14.0}
+    image: rionexgate-hysteria:${HYSTERIA_VERSION:-2.14.0}
+    pull_policy: if_not_present
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data/hysteria2:/config
+    restart: unless-stopped
+    network_mode: host
+    # Hysteria2 = QUIC/UDP. Shares UDP/443 with no conflict against Xray TCP/443
+    # (different L4 protocol). Requires core.stealth.hysteria2 in config.yaml.
+    # Runs as root for the privileged port — keep the host firewall tight.
