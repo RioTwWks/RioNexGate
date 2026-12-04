@@ -70,6 +70,7 @@ func NewRouter(cfg *config.Config, database *db.DB, coreMgr core.Manager) http.H
 			r.Post("/nodes", h.CreateNode)
 			r.Get("/nodes/{id}", h.GetNode)
 			r.Get("/nodes/{id}/health", h.CheckNodeHealth)
+			r.Get("/nodes/{id}/awg-config", h.GetNodeAWGConfig)
 			r.Put("/nodes/{id}", h.UpdateNode)
 			r.Delete("/nodes/{id}", h.DeleteNode)
 			r.Get("/stealth/settings", h.GetStealthSettings)

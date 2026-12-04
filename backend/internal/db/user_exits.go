@@ -238,6 +238,23 @@ func (d *DB) ListUserExitAssignments(userID uint) ([]models.UserExitAssignment, 
 	}}, nil
 }
 
+// ListExitAssignmentsForNode returns all user_exit rows bound to a single node.
+func (d *DB) ListExitAssignmentsForNode(nodeID uint) ([]models.UserExitAssignment, error) {
+	node, err := d.GetNode(nodeID)
+	if err != nil {
+		return nil, err
+	}
+	var rows []models.UserExit
+	if err := d.Where("node_id = ?", nodeID).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]models.UserExitAssignment, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, models.UserExitAssignment{UserExit: row, Node: *node})
+	}
+	return out, nil
+}
+
 // ListAllExitAssignmentsForActiveUsers returns assignments for config generation.
 func (d *DB) ListAllExitAssignmentsForActiveUsers(users []models.User) ([]models.UserExitAssignment, error) {
 	var all []models.UserExitAssignment

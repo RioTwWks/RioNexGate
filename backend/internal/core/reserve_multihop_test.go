@@ -68,14 +68,15 @@ func TestGetClientLinkProfilesForExitsHysteria2Reserve(t *testing.T) {
 	}
 }
 
-func TestGetClientLinkProfilesForExitsAWGOnce(t *testing.T) {
+func TestGetClientLinkProfilesForExitsAWGReservePerExit(t *testing.T) {
 	user := models.User{ID: 1, UUID: "uuid-primary", TelegramUsername: "user@example.com"}
-	stealth := testStealthConfig()
-	stealth.AWG = *testAWGConfig()
+	stealth := testStealthConfig() // no AWG on the entry for this test
 	peer := testAWGPeer()
 	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
-	nl := models.Node{ID: 10, Name: "NL-AMS", Region: "NL", Role: models.NodeRoleExit, Active: true}
-	de := models.Node{ID: 11, Name: "DE-FRA", Region: "DE", Role: models.NodeRoleExit, Active: true}
+	nl := models.Node{ID: 10, Name: "NL-AMS", Region: "NL", Address: "nl.example.com", Role: models.NodeRoleExit, Active: true,
+		Credentials: `{"awg_port":51820,"awg_server_private_key":"spk","awg_server_public_key":"spub","awg_subnet":"10.8.0.0/24","awg_server_address":"10.8.0.1/24"}`}
+	de := models.Node{ID: 11, Name: "DE-FRA", Region: "DE", Address: "de.example.com", Role: models.NodeRoleExit, Active: true,
+		Credentials: `{"awg_port":51820,"awg_server_private_key":"spk2","awg_server_public_key":"spub2","awg_subnet":"10.9.0.0/24","awg_server_address":"10.9.0.1/24"}`}
 	assignments := []models.UserExitAssignment{
 		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary"}, Node: nl},
 		{UserExit: models.UserExit{UserID: 1, NodeID: 11, UUID: "uuid-de"}, Node: de},
@@ -83,16 +84,34 @@ func TestGetClientLinkProfilesForExitsAWGOnce(t *testing.T) {
 
 	profiles := GetClientLinkProfilesForExits("entry.ru.example", 443, user, stealth, peer, multihop, assignments)
 
-	awgCount := 0
+	var awgLinks []string
 	for _, p := range profiles {
 		if p.Transport == "awg" {
-			awgCount++
+			awgLinks = append(awgLinks, p.Link)
 			if !strings.HasPrefix(p.Link, "awg://") {
 				t.Fatalf("bad awg link: %s", p.Link)
 			}
 		}
 	}
-	if awgCount != 1 {
-		t.Fatalf("expected exactly 1 awg reserve (not duplicated per exit), got %d: %+v", awgCount, profiles)
+	if len(awgLinks) != 2 {
+		t.Fatalf("expected 2 awg reserve links (one per exit), got %d: %+v", len(awgLinks), profiles)
+	}
+}
+
+func TestAWGConfigFromNodeCredentials(t *testing.T) {
+	creds := models.NodeCredentials{
+		AWGPort: 51820, AWGServerPrivateKey: "spk", AWGServerPublicKey: "spub",
+		AWGSubnet: "10.8.0.0/24", AWGServerAddress: "10.8.0.1/24",
+		AWGJc: 4, AWGJmin: 40, AWGJmax: 70, AWGS1: 84,
+	}
+	awg := AWGConfigFromNodeCredentials(creds)
+	if awg == nil {
+		t.Fatal("expected awg config")
+	}
+	if awg.Port != 51820 || awg.PrivateKey != "spk" || awg.PublicKey != "spub" || awg.Jc != 4 {
+		t.Fatalf("unexpected awg config: %+v", awg)
+	}
+	if AWGConfigFromNodeCredentials(models.NodeCredentials{}) != nil {
+		t.Fatal("expected nil for empty credentials")
 	}
 }

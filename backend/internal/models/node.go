@@ -27,12 +27,37 @@ type NodeCredentials struct {
 	Hysteria2Port         int    `json:"hysteria2_port,omitempty"`
 	Hysteria2ObfsPassword string `json:"hysteria2_obfs_password,omitempty"`
 	Hysteria2UUID         string `json:"hysteria2_uuid,omitempty"`
+
+	// AmneziaWG reserve parameters for the exit side (manual export workflow):
+	// the RU panel generates per-user peers and an awg0.conf the admin copies
+	// to the exit; client links point at the exit host with the same per-user
+	// keys (WireGuard allows one client identity across multiple servers).
+	AWGPort             int    `json:"awg_port,omitempty"`
+	AWGServerPrivateKey string `json:"awg_server_private_key,omitempty"`
+	AWGServerPublicKey  string `json:"awg_server_public_key,omitempty"`
+	AWGSubnet           string `json:"awg_subnet,omitempty"`
+	AWGServerAddress    string `json:"awg_server_address,omitempty"`
+	AWGJc               int    `json:"awg_jc,omitempty"`
+	AWGJmin             int    `json:"awg_jmin,omitempty"`
+	AWGJmax             int    `json:"awg_jmax,omitempty"`
+	AWGS1               int    `json:"awg_s1,omitempty"`
+	AWGS2               int    `json:"awg_s2,omitempty"`
+	AWGH1               int64  `json:"awg_h1,omitempty"`
+	AWGH2               int64  `json:"awg_h2,omitempty"`
+	AWGH3               int64  `json:"awg_h3,omitempty"`
+	AWGH4               int64  `json:"awg_h4,omitempty"`
 }
 
 // Hysteria2ReserveConfigured reports whether this exit has a usable Hysteria2
 // reserve (auth identity + port present).
 func (c NodeCredentials) Hysteria2ReserveConfigured() bool {
 	return c.Hysteria2UUID != "" && c.Hysteria2Port > 0
+}
+
+// AWGReserveConfigured reports whether this exit has a usable AmneziaWG reserve
+// (server key + port present).
+func (c NodeCredentials) AWGReserveConfigured() bool {
+	return c.AWGServerPrivateKey != "" && c.AWGPort > 0
 }
 
 func (c NodeCredentials) EncryptionOrDefault() string {

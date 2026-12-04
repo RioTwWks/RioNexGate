@@ -339,7 +339,8 @@ func GetClientLinkProfilesForExits(host string, port int, user models.User, stea
 			all = append(all, p)
 			priority++
 		}
-		if creds := exit.ParsedCredentials(); creds.Hysteria2ReserveConfigured() {
+		creds := exit.ParsedCredentials()
+		if creds.Hysteria2ReserveConfigured() {
 			if link := buildHysteria2ReserveLink(exit, creds, remark); link != "" {
 				profile := "hysteria2-reserve"
 				tags := "hysteria2-reserve,udp"
@@ -354,11 +355,22 @@ func GetClientLinkProfilesForExits(host string, port int, user models.User, stea
 				priority++
 			}
 		}
-	}
-	// AWG reserve: once on the entry (RU). Per-user WireGuard keys live on the entry panel.
-	if stealth != nil && stealth.AWGActive() && peer != nil {
-		ini := BuildAWGClientConfig(host, &stealth.AWG, peer)
-		all = append(all, LinkProfile{Profile: "awg-udp-reserve", Transport: "awg", Priority: priority, Port: stealth.AWG.PortOrDefault(), Tags: "awg-reserve,udp", Link: BuildAWGURILink(ini), Config: ini})
+		if creds.AWGReserveConfigured() && peer != nil {
+			if awg := AWGConfigFromNodeCredentials(creds); awg != nil {
+				ini := BuildAWGClientConfig(exit.Address, awg, peer)
+				profile := "awg-udp-reserve"
+				tags := "awg-reserve,udp"
+				if multi {
+					profile = slug + "-" + profile
+					tags = tags + "," + slug
+				}
+				all = append(all, LinkProfile{
+					Profile: profile, Transport: "awg", Priority: priority,
+					Port: awg.PortOrDefault(), Tags: tags, Link: BuildAWGURILink(ini), Config: ini,
+				})
+				priority++
+			}
+		}
 	}
 	return all
 }

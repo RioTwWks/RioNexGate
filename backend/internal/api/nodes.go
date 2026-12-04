@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -66,10 +67,10 @@ type UpdateNodeRequest struct {
 }
 
 type UserChainRequest struct {
-	EntryNodeID  *uint  `json:"entry_node_id"`
-	ExitNodeID   *uint  `json:"exit_node_id"`   // legacy single exit (also sets exit_node_ids=[id])
-	ExitNodeIDs  []uint `json:"exit_node_ids"`  // multi-exit: countries in one subscription
-	Clear        bool   `json:"clear"`
+	EntryNodeID *uint  `json:"entry_node_id"`
+	ExitNodeID  *uint  `json:"exit_node_id"`  // legacy single exit (also sets exit_node_ids=[id])
+	ExitNodeIDs []uint `json:"exit_node_ids"` // multi-exit: countries in one subscription
+	Clear       bool   `json:"clear"`
 }
 
 type NodeHealthResponse struct {
@@ -131,6 +132,24 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toNodeDTO(*node))
+}
+
+// GetNodeAWGConfig returns the generated awg0.conf for an exit node's AmneziaWG
+// reserve, for manual copy to the exit server.
+func (h *Handler) GetNodeAWGConfig(w http.ResponseWriter, r *http.Request) {
+	node, err := h.getNodeParam(r)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "node not found")
+		return
+	}
+	cfg, err := h.core.GetNodeAWGConfig(node.ID)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"awg0-%s.conf\"", node.Name))
+	_, _ = w.Write(cfg)
 }
 
 func (h *Handler) UpdateNode(w http.ResponseWriter, r *http.Request) {

@@ -1251,7 +1251,7 @@ A: Prefix `exit-` plus node `name` field (`OutboundTag()`).
 A: No. `singbox.json.tmpl` ignores `Multihop` data. Use Xray on entry.
 
 **Q: Can I run multi-hop with AWG (WireGuard)?**  
-A: AWG runs on the entry and egresses from the entry country (it does not chain through exits). For an exit-side UDP reserve use the Hysteria2 reserve (exit `credentials.hysteria2_*`).
+A: Yes, as an exit-side reserve via manual `awg0.conf` export (`GET /api/nodes/{id}/awg-config`). Per-user WireGuard keys are reused across entry and exits, so clients keep one identity. It does not chain through the Xray VLESS route.
 
 **Q: Will fragmentation help on the RU Reality inbound?**  
 A: No. Fragmentation applies only to the optional TLS inbound due to an upstream Xray bug. See [Limitations](#limitations).
@@ -1266,7 +1266,7 @@ A: Enable multihop, register exit, assign users, reload. Client links unchanged 
 | Limitation | Detail |
 |------------|--------|
 | **sing-box** | `generateSingboxConfig` passes `Multihop` to template but `singbox.json.tmpl` does not render chain outbounds. Entry must use `core.type: xray`. |
-| **AWG + multi-hop** | AmneziaWG (`core.stealth.awg`) runs on the entry server and egresses from the entry country; it does not relay through exit chains. Use the Hysteria2 reserve (exit `credentials.hysteria2_*`) for an exit-side UDP reserve. |
+| **AWG + multi-hop** | AmneziaWG reserve runs on each exit via manual `awg0.conf` export (`GET /api/nodes/{id}/awg-config`); it does not relay through VLESS chains. The entry-side AWG (`core.stealth.awg`) is a separate single-hop reserve on the entry. |
 | **Fragmentation + Reality** | `FragmentationRealityLimitation` in code: Xray `finalmask.fragment` on REALITY inbounds crashes the process (confirmed through v26.7.28). Fragmentation is emitted only on optional VLESS+TLS inbound. |
 | **TCP-only health** | `/api/nodes/{id}/health` does not validate VLESS, UUID, or Reality handshake. |
 | **UI credentials fields** | Node form exposes UUID, public key, short ID only. Full JSON (flow, network, path) via API. |
@@ -1430,11 +1430,36 @@ Setup:
    at the **EU host** (not the entry). All users bound to that exit share the
    reserve identity — exactly like the shared relay UUID.
 
-### AmneziaWG reserve on the entry
+### AmneziaWG reserve on the exit (manual export)
 
-AWG uses per-user WireGuard keys generated in the entry panel's database, so the
-AWG reserve stays on the **entry** server and egresses from the entry country.
-It is attached once per subscription (not duplicated per exit).
+AWG uses per-user WireGuard keys. Because WireGuard allows one client identity
+across multiple servers, the same per-user keypair is reused on every exit, and
+the RU panel generates a per-exit `awg0.conf` the admin copies to the exit host.
+
+Setup:
+
+1. On the RU panel, add the AWG reserve parameters to the exit node's
+   `credentials`:
+   ```json
+   {
+     "awg_port": 51820,
+     "awg_server_private_key": "server-private",
+     "awg_server_public_key": "server-public",
+     "awg_subnet": "10.8.0.0/24",
+     "awg_server_address": "10.8.0.1/24",
+     "awg_jc": 4, "awg_jmin": 40, "awg_jmax": 70, "awg_s1": 84, "awg_s2": 0
+   }
+   ```
+   Use the same subnet across entry and exits so per-user client IPs stay valid.
+2. Download the generated config and copy it to the exit server:
+   ```bash
+   curl -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/nodes/2/awg-config > awg0.conf
+   scp awg0.conf eu.example.com:/etc/amneziawg/awg0.conf
+   ```
+3. Run AWG on the exit (`docker compose --profile awg up -d amneziawg`).
+4. Re-run step 2 whenever users or keys change.
+
+Client links point at the exit host with the same per-user keys.
 
 ### Resulting multihop subscription
 
@@ -1443,7 +1468,8 @@ It is attached once per subscription (not duplicated per exit).
 #DE-vision      vless://…@ru.example.com…      (RU → DE)
 #NL-hysteria2   hysteria2://…@nl.example.com…  (direct EU)
 #DE-hysteria2   hysteria2://…@de.example.com…  (direct EU)
-#awg-reserve    awg://…                         (RU)
+#NL-awg         awg://…@nl.example.com…        (direct EU)
+#DE-awg         awg://…@de.example.com…        (direct EU)
 ```
 
 ---

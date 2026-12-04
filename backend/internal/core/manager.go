@@ -20,15 +20,16 @@ type Manager interface {
 	GetStats(userID string) (float64, error)
 	GetClientLink(userID string, protocol string) (string, error)
 	GetClientLinkProfiles(userID string) ([]LinkProfile, error)
+	GetNodeAWGConfig(nodeID uint) ([]byte, error)
 	Type() string
 	SetType(t string) error
 	StartStatsCollector(ctx context.Context)
 }
 
 type manager struct {
-	cfg    *config.Config
-	db     *db.DB
-	mu     sync.RWMutex
+	cfg *config.Config
+	db  *db.DB
+	mu  sync.RWMutex
 }
 
 func NewManager(cfg *config.Config, database *db.DB) Manager {
@@ -99,7 +100,7 @@ func (m *manager) Reload() error {
 		return err
 	}
 	log.Printf("core config written to %s (%d panel users, %d inbound clients)", path, len(users), len(inboundUsers))
-	_ = m.reloadAWGConfig(users)
+	_ = m.reloadAWGConfig(users, assignments)
 	_ = m.reloadHysteria2Config(users)
 	return nil
 }
@@ -117,25 +118,150 @@ func writeConfigAtomic(path string, data []byte) error {
 	return os.Chmod(path, 0o600)
 }
 
-func (m *manager) reloadAWGConfig(users []models.User) error {
+func (m *manager) reloadAWGConfig(users []models.User, assignments []models.UserExitAssignment) error {
 	awg := &m.cfg.Core.Stealth.AWG
-	if !awg.Enabled || awg.PrivateKey == "" || awg.PublicKey == "" { return nil }
-	ids := make([]uint, len(users))
-	for i, u := range users { ids[i] = u.ID; if _, err := m.db.EnsureWireGuardPeer(u.ID, awg.SubnetOrDefault()); err != nil { return err } }
-	peers, err := m.db.ListWireGuardPeersForUsers(ids); if err != nil { return err }
-	data, err := BuildAWGServerConfig(awg, users, peers); if err != nil { return err }
-	p := awg.ConfigPathOrDefault(); if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { return err }
-	return os.WriteFile(p, data, 0o600)
+	if awg.Enabled && awg.PrivateKey != "" && awg.PublicKey != "" {
+		ids := make([]uint, len(users))
+		for i, u := range users {
+			ids[i] = u.ID
+			if _, err := m.db.EnsureWireGuardPeer(u.ID, awg.SubnetOrDefault()); err != nil {
+				return err
+			}
+		}
+		peers, err := m.db.ListWireGuardPeersForUsers(ids)
+		if err != nil {
+			return err
+		}
+		data, err := BuildAWGServerConfig(awg, users, peers)
+		if err != nil {
+			return err
+		}
+		p := awg.ConfigPathOrDefault()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			return err
+		}
+	}
+	return m.reloadExitAWGConfigs(users, assignments)
+}
+
+// reloadExitAWGConfigs writes one awg0.conf per exit node that has AWG reserve
+// credentials. The admin copies these to the corresponding exit server (manual
+// export). Peers reuse the per-user WireGuard identity, so clients can connect
+// to either the entry or any exit with the same keys.
+func (m *manager) reloadExitAWGConfigs(users []models.User, assignments []models.UserExitAssignment) error {
+	userByID := map[uint]models.User{}
+	for _, u := range users {
+		userByID[u.ID] = u
+	}
+	byExit := map[uint][]models.UserExitAssignment{}
+	for _, a := range assignments {
+		byExit[a.Node.ID] = append(byExit[a.Node.ID], a)
+	}
+	for _, as := range byExit {
+		node := as[0].Node
+		creds := node.ParsedCredentials()
+		if !creds.AWGReserveConfigured() {
+			continue
+		}
+		awg := AWGConfigFromNodeCredentials(creds)
+		if awg == nil {
+			continue
+		}
+		var exitUsers []models.User
+		var ids []uint
+		for _, a := range as {
+			u, ok := userByID[a.UserExit.UserID]
+			if !ok {
+				continue
+			}
+			if _, err := m.db.EnsureWireGuardPeer(u.ID, awg.SubnetOrDefault()); err != nil {
+				return err
+			}
+			exitUsers = append(exitUsers, u)
+			ids = append(ids, u.ID)
+		}
+		if len(exitUsers) == 0 {
+			continue
+		}
+		peers, err := m.db.ListWireGuardPeersForUsers(ids)
+		if err != nil {
+			return err
+		}
+		data, err := BuildAWGServerConfig(awg, exitUsers, peers)
+		if err != nil {
+			return err
+		}
+		p := filepath.Join("./data/awg", "exit-"+node.Name+".conf")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (m *manager) reloadHysteria2Config(users []models.User) error {
 	stealth := &m.cfg.Core.Stealth
-	if !stealth.Hysteria2Active() { return nil }
+	if !stealth.Hysteria2Active() {
+		return nil
+	}
 	h2 := &stealth.Hysteria2
-	if err := EnsureHysteria2TLS(h2.CertPathOrDefault(), h2.KeyPathOrDefault()); err != nil { return err }
-	data, err := BuildHysteria2ServerConfig(h2, users); if err != nil { return err }
-	p := h2.ConfigPathOrDefault(); if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil { return err }
+	if err := EnsureHysteria2TLS(h2.CertPathOrDefault(), h2.KeyPathOrDefault()); err != nil {
+		return err
+	}
+	data, err := BuildHysteria2ServerConfig(h2, users)
+	if err != nil {
+		return err
+	}
+	p := h2.ConfigPathOrDefault()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
 	return writeConfigAtomic(p, data)
+}
+
+// GetNodeAWGConfig builds the awg0.conf for an exit node's AWG reserve so the
+// admin can copy it to the exit server (manual export). Reuses the per-user
+// WireGuard identity so clients keep the same keys across entry and exits.
+func (m *manager) GetNodeAWGConfig(nodeID uint) ([]byte, error) {
+	node, err := m.db.GetNode(nodeID)
+	if err != nil {
+		return nil, err
+	}
+	if node.Role != models.NodeRoleExit {
+		return nil, fmt.Errorf("node %d is not an exit node", nodeID)
+	}
+	awg := AWGConfigFromNodeCredentials(node.ParsedCredentials())
+	if awg == nil {
+		return nil, fmt.Errorf("node %d has no AWG reserve configured", nodeID)
+	}
+	assignments, err := m.db.ListExitAssignmentsForNode(nodeID)
+	if err != nil {
+		return nil, err
+	}
+	var users []models.User
+	var ids []uint
+	for _, a := range assignments {
+		u, err := m.db.GetUser(a.UserExit.UserID)
+		if err != nil {
+			continue
+		}
+		if _, err := m.db.EnsureWireGuardPeer(u.ID, awg.SubnetOrDefault()); err != nil {
+			return nil, err
+		}
+		users = append(users, *u)
+		ids = append(ids, u.ID)
+	}
+	peers, err := m.db.ListWireGuardPeersForUsers(ids)
+	if err != nil {
+		return nil, err
+	}
+	return BuildAWGServerConfig(awg, users, peers)
 }
 
 func (m *manager) GetStats(userID string) (float64, error) {
