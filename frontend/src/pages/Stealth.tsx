@@ -6,7 +6,7 @@ import {
 } from '../services/api';
 import { StealthWarnings } from '../components/StealthWarnings';
 import { PageHeader, Spinner } from '../components/ui';
-import type { DestTestResult, StealthSettings } from '../types/stealth';
+import type { AWGPreset, DestTestResult, Hysteria2Preset, StealthSettings } from '../types/stealth';
 import { FINGERPRINT_OPTIONS } from '../types/stealth';
 
 const DEFAULT_SETTINGS: StealthSettings = {
@@ -14,7 +14,8 @@ const DEFAULT_SETTINGS: StealthSettings = {
     xhttp_reality: { enabled: true, port: 443 },
     vision_reality: { enabled: true, port: 8443 },
     tls: { enabled: false, port: 2053 },
-    amneziawg: { enabled: false, port: 51820 },
+    amneziawg: { enabled: false, port: 51820, jc: 4, jmin: 40, jmax: 70, s1: 84, s2: 0 },
+    hysteria2: { enabled: false, port: 443, obfs_password: '' },
   },
   reality: {
     dest: '',
@@ -31,11 +32,12 @@ const DEFAULT_SETTINGS: StealthSettings = {
   },
 };
 
-const PRESET_LABELS: Record<keyof StealthSettings['presets'], string> = {
+type SimplePresetKey = 'xhttp_reality' | 'vision_reality' | 'tls';
+
+const SIMPLE_PRESETS: Record<SimplePresetKey, string> = {
   xhttp_reality: 'VLESS + Reality + XHTTP (primary)',
   vision_reality: 'VLESS + Reality + Vision (fallback)',
   tls: 'VLESS + TLS (mobile)',
-  amneziawg: 'AmneziaWG (UDP reserve)',
 };
 
 export function Stealth() {
@@ -98,7 +100,7 @@ export function Stealth() {
   };
 
   const updatePreset = (
-    key: keyof StealthSettings['presets'],
+    key: SimplePresetKey,
     field: 'enabled' | 'port',
     value: boolean | number,
   ) => {
@@ -107,6 +109,26 @@ export function Stealth() {
       presets: {
         ...prev.presets,
         [key]: { ...prev.presets[key], [field]: value },
+      },
+    }));
+  };
+
+  const updateAWG = (field: keyof AWGPreset, value: boolean | number) => {
+    setSettings((prev) => ({
+      ...prev,
+      presets: {
+        ...prev.presets,
+        amneziawg: { ...prev.presets.amneziawg, [field]: value },
+      },
+    }));
+  };
+
+  const updateHysteria2 = (field: keyof Hysteria2Preset, value: boolean | number | string) => {
+    setSettings((prev) => ({
+      ...prev,
+      presets: {
+        ...prev.presets,
+        hysteria2: { ...prev.presets.hysteria2, [field]: value },
       },
     }));
   };
@@ -146,7 +168,7 @@ export function Stealth() {
 
       <section className="card-pad space-y-4">
         <h2 className="text-lg font-medium">Transport presets</h2>
-        {(Object.keys(settings.presets) as Array<keyof StealthSettings['presets']>).map((key) => (
+        {(Object.keys(SIMPLE_PRESETS) as SimplePresetKey[]).map((key) => (
           <div
             key={key}
             className="flex flex-col sm:flex-row sm:items-center gap-3 border-b border-surface-border pb-3 last:border-0 last:pb-0"
@@ -158,7 +180,7 @@ export function Stealth() {
                 onChange={(e) => updatePreset(key, 'enabled', e.target.checked)}
                 className="rounded border-surface-border"
               />
-              <span className="text-sm">{PRESET_LABELS[key]}</span>
+              <span className="text-sm">{SIMPLE_PRESETS[key]}</span>
             </label>
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">Port</span>
@@ -172,6 +194,150 @@ export function Stealth() {
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="card-pad space-y-4">
+        <h2 className="text-lg font-medium">AmneziaWG (UDP reserve)</h2>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={settings.presets.amneziawg.enabled}
+            onChange={(e) => updateAWG('enabled', e.target.checked)}
+            className="rounded border-surface-border"
+          />
+          <span className="text-sm">Enable AmneziaWG inbound</span>
+        </label>
+        {settings.presets.amneziawg.enabled && (
+          <div className="space-y-3">
+            <div>
+              <label className="label">Port (UDP)</label>
+              <input
+                type="number"
+                value={settings.presets.amneziawg.port}
+                onChange={(e) => updateAWG('port', Number(e.target.value))}
+                className="input w-28"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="label">Jc (jitter packets)</label>
+                <input
+                  type="number"
+                  value={settings.presets.amneziawg.jc}
+                  onChange={(e) => updateAWG('jc', Number(e.target.value))}
+                  className="input"
+                />
+                <p className="text-xs text-slate-500 mt-1">1–128; 0 disables obfuscation.</p>
+              </div>
+              <div>
+                <label className="label">Jmin (ms)</label>
+                <input
+                  type="number"
+                  value={settings.presets.amneziawg.jmin}
+                  onChange={(e) => updateAWG('jmin', Number(e.target.value))}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="label">Jmax (ms)</label>
+                <input
+                  type="number"
+                  value={settings.presets.amneziawg.jmax}
+                  onChange={(e) => updateAWG('jmax', Number(e.target.value))}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="label">S1 (init padding)</label>
+                <input
+                  type="number"
+                  value={settings.presets.amneziawg.s1}
+                  onChange={(e) => updateAWG('s1', Number(e.target.value))}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="label">S2 (response padding)</label>
+                <input
+                  type="number"
+                  value={settings.presets.amneziawg.s2}
+                  onChange={(e) => updateAWG('s2', Number(e.target.value))}
+                  className="input"
+                />
+                <p className="text-xs text-slate-500 mt-1">0 = no padding. Must not equal S1+56.</p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">
+              S1+56 must not equal S2 — otherwise init/response handshakes share the same padded
+              size and reproduce the fingerprint obfuscation hides. Jmin ≤ Jmax.
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="card-pad space-y-4">
+        <h2 className="text-lg font-medium">Hysteria2 (UDP reserve)</h2>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={settings.presets.hysteria2.enabled}
+            onChange={(e) => updateHysteria2('enabled', e.target.checked)}
+            className="rounded border-surface-border"
+          />
+          <span className="text-sm">Enable Hysteria2 inbound</span>
+        </label>
+        {settings.presets.hysteria2.enabled && (
+          <div className="space-y-3">
+            <div>
+              <label className="label">Port (UDP)</label>
+              <input
+                type="number"
+                value={settings.presets.hysteria2.port}
+                onChange={(e) => updateHysteria2('port', Number(e.target.value))}
+                className="input w-28"
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                Shares UDP/443 with no conflict against Xray TCP/443.
+              </p>
+            </div>
+            <div>
+              <label className="label">Salamander obfs password</label>
+              <input
+                type="text"
+                value={settings.presets.hysteria2.obfs_password ?? ''}
+                onChange={(e) => updateHysteria2('obfs_password', e.target.value)}
+                placeholder="long-random-password"
+                className="input"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label">TLS cert path</label>
+                <input
+                  type="text"
+                  value={settings.presets.hysteria2.cert_path ?? ''}
+                  onChange={(e) => updateHysteria2('cert_path', e.target.value)}
+                  placeholder="./data/hysteria2/cert.pem"
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="label">TLS key path</label>
+                <input
+                  type="text"
+                  value={settings.presets.hysteria2.key_path ?? ''}
+                  onChange={(e) => updateHysteria2('key_path', e.target.value)}
+                  placeholder="./data/hysteria2/key.pem"
+                  className="input"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">
+              Leave cert/key paths empty to auto-generate a self-signed pair on reload (clients
+              connect with insecure=1).
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="card-pad space-y-4">

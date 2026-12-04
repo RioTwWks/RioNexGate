@@ -118,6 +118,8 @@ function mapTransport(t?: string): ProfileLink['transport'] {
     case 'awg':
     case 'amneziawg':
       return 'awg';
+    case 'hysteria2':
+      return 'hysteria2';
     default:
       return 'xhttp';
   }

@@ -3,8 +3,14 @@ import api from '../services/api';
 import { copyText } from '../utils/clipboard';
 import { Modal } from './ui';
 
-const PROTOCOLS = ['vless', 'vmess', 'trojan'] as const;
-type Protocol = (typeof PROTOCOLS)[number];
+const PROTOCOLS = [
+  { id: 'vless', label: 'VLESS' },
+  { id: 'vmess', label: 'VMess' },
+  { id: 'trojan', label: 'Trojan' },
+  { id: 'hysteria2', label: 'Hysteria2' },
+  { id: 'amneziawg', label: 'AmneziaWG' },
+] as const;
+type Protocol = (typeof PROTOCOLS)[number]['id'];
 
 interface Props {
   userId: number;
@@ -79,8 +85,8 @@ export function LinkModal({ userId, onClose }: Props) {
           className="input"
         >
           {PROTOCOLS.map((p) => (
-            <option key={p} value={p}>
-              {p.toUpperCase()}
+            <option key={p.id} value={p.id}>
+              {p.label}
             </option>
           ))}
         </select>

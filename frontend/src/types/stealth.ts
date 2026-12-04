@@ -3,6 +3,20 @@ export interface TransportPreset {
   port: number;
 }
 
+export interface AWGPreset extends TransportPreset {
+  jc: number;
+  jmin: number;
+  jmax: number;
+  s1: number;
+  s2: number;
+}
+
+export interface Hysteria2Preset extends TransportPreset {
+  obfs_password?: string;
+  cert_path?: string;
+  key_path?: string;
+}
+
 export interface RealitySettings {
   dest: string;
   server_names: string[];
@@ -27,7 +41,8 @@ export interface StealthSettings {
     xhttp_reality: TransportPreset;
     vision_reality: TransportPreset;
     tls: TransportPreset;
-    amneziawg: TransportPreset;
+    amneziawg: AWGPreset;
+    hysteria2: Hysteria2Preset;
   };
   reality: RealitySettings;
   fragmentation: FragmentationSettings;
@@ -43,7 +58,7 @@ export interface DestTestResult {
 export interface ProfileLink {
   id: string;
   name: string;
-  transport: 'xhttp' | 'vision' | 'tls' | 'awg';
+  transport: 'xhttp' | 'vision' | 'tls' | 'awg' | 'hysteria2';
   tags: string[];
   priority: number;
   link: string;

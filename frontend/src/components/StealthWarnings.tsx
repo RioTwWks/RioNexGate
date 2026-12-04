@@ -21,6 +21,27 @@ function collectWarnings(settings: StealthSettings): Warning[] {
     });
   }
 
+  if (presets.hysteria2.enabled && !presets.hysteria2.obfs_password) {
+    warnings.push({
+      severity: 'error',
+      message: 'Hysteria2 is enabled but the Salamander obfs password is empty — the inbound cannot start without it.',
+    });
+  }
+
+  const awg = presets.amneziawg;
+  if (awg.enabled && awg.jc > 0 && awg.jmin > awg.jmax) {
+    warnings.push({
+      severity: 'error',
+      message: `AmneziaWG Jmin (${awg.jmin}) is greater than Jmax (${awg.jmax}). Jmin must be ≤ Jmax.`,
+    });
+  }
+  if (awg.enabled && awg.jc > 0 && awg.s2 !== 0 && awg.s1 + 56 === awg.s2) {
+    warnings.push({
+      severity: 'error',
+      message: `AmneziaWG S2 (${awg.s2}) equals S1+56 (${awg.s1 + 56}). Init/response would share the same padded size — pick a different S2 (or 0).`,
+    });
+  }
+
   if (!presets.xhttp_reality.enabled && presets.vision_reality.enabled) {
     warnings.push({
       severity: 'warning',

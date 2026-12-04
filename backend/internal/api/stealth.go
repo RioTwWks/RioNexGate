@@ -14,6 +14,15 @@ import (
 )
 
 type TransportPresetDTO struct { Enabled bool `json:"enabled"`; Port int `json:"port"` }
+type AWGDTO struct {
+	Enabled bool `json:"enabled"`
+	Port int `json:"port"`
+	Jc int `json:"jc"`
+	Jmin int `json:"jmin"`
+	Jmax int `json:"jmax"`
+	S1 int `json:"s1"`
+	S2 int `json:"s2"`
+}
 type Hysteria2DTO struct {
 	Enabled bool `json:"enabled"`
 	Port int `json:"port"`
@@ -36,7 +45,7 @@ type StealthSettingsDTO struct {
 		XHTTPReality TransportPresetDTO `json:"xhttp_reality"`
 		VisionReality TransportPresetDTO `json:"vision_reality"`
 		TLS TransportPresetDTO `json:"tls"`
-		AmneziaWG TransportPresetDTO `json:"amneziawg"`
+		AmneziaWG AWGDTO `json:"amneziawg"`
 		Hysteria2 Hysteria2DTO `json:"hysteria2"`
 	} `json:"presets"`
 	Reality struct {
@@ -62,7 +71,7 @@ func stealthSettingsFromConfig(s *config.StealthConfig) StealthSettingsDTO {
 	dto.Presets.XHTTPReality = TransportPresetDTO{Enabled: s.XHTTP.Enabled, Port: s.XHTTP.Port}
 	dto.Presets.VisionReality = TransportPresetDTO{Enabled: s.Vision.Enabled, Port: s.Vision.Port}
 	dto.Presets.TLS = TransportPresetDTO{Enabled: s.TLS.Enabled, Port: s.TLS.Port}
-	dto.Presets.AmneziaWG = TransportPresetDTO{Enabled: s.AWG.Enabled, Port: s.AWG.PortOrDefault()}
+	dto.Presets.AmneziaWG = AWGDTO{Enabled: s.AWG.Enabled, Port: s.AWG.PortOrDefault(), Jc: s.AWG.Jc, Jmin: s.AWG.Jmin, Jmax: s.AWG.Jmax, S1: s.AWG.S1, S2: s.AWG.S2}
 	dto.Presets.Hysteria2 = Hysteria2DTO{Enabled: s.Hysteria2.Enabled, Port: s.Hysteria2.PortOrDefault(), ObfsPassword: s.Hysteria2.ObfsPassword, CertPath: s.Hysteria2.CertPathOrDefault(), KeyPath: s.Hysteria2.KeyPathOrDefault()}
 	dto.Reality.Dest = s.Reality.Dest
 	dto.Reality.ServerNames = append([]string(nil), s.Reality.ServerNames...)
@@ -94,6 +103,11 @@ func applyStealthSettings(s *config.StealthConfig, dto StealthSettingsDTO) error
 	if dto.Presets.TLS.Port > 0 { s.TLS.Port = dto.Presets.TLS.Port }
 	s.AWG.Enabled = dto.Presets.AmneziaWG.Enabled
 	if dto.Presets.AmneziaWG.Port > 0 { s.AWG.Port = dto.Presets.AmneziaWG.Port }
+	s.AWG.Jc = dto.Presets.AmneziaWG.Jc
+	s.AWG.Jmin = dto.Presets.AmneziaWG.Jmin
+	s.AWG.Jmax = dto.Presets.AmneziaWG.Jmax
+	s.AWG.S1 = dto.Presets.AmneziaWG.S1
+	s.AWG.S2 = dto.Presets.AmneziaWG.S2
 	s.Hysteria2.Enabled = dto.Presets.Hysteria2.Enabled
 	if dto.Presets.Hysteria2.Port > 0 { s.Hysteria2.Port = dto.Presets.Hysteria2.Port }
 	if dto.Presets.Hysteria2.ObfsPassword != "" { s.Hysteria2.ObfsPassword = dto.Presets.Hysteria2.ObfsPassword }
