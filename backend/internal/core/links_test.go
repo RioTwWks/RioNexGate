@@ -12,7 +12,7 @@ import (
 func TestBuildVLESSLink(t *testing.T) {
 	user := models.User{
 		UUID:  "550e8400-e29b-41d4-a716-446655440000",
-		Email: "test@example.com",
+		TelegramUsername: "test@example.com",
 	}
 	link := GetClientLink("example.com", 443, user, "vless", nil)
 	if !strings.HasPrefix(link, "vless://") {
@@ -29,7 +29,7 @@ func TestBuildVLESSLink(t *testing.T) {
 func TestBuildVMessLink(t *testing.T) {
 	user := models.User{
 		UUID:  "550e8400-e29b-41d4-a716-446655440000",
-		Email: "test@example.com",
+		TelegramUsername: "test@example.com",
 	}
 	link := GetClientLink("example.com", 443, user, "vmess", nil)
 	if !strings.HasPrefix(link, "vmess://") {
@@ -51,7 +51,7 @@ func TestBuildVMessLink(t *testing.T) {
 func TestBuildTrojanLink(t *testing.T) {
 	user := models.User{
 		UUID:  "550e8400-e29b-41d4-a716-446655440000",
-		Email: "test@example.com",
+		TelegramUsername: "test@example.com",
 	}
 	link := GetClientLink("example.com", 443, user, "trojan", nil)
 	if !strings.HasPrefix(link, "trojan://") {
@@ -64,15 +64,15 @@ func TestBuildTrojanLink(t *testing.T) {
 
 func TestGenerateXrayConfig(t *testing.T) {
 	users := []models.User{
-		{UUID: "uuid-1", Email: "a@example.com"},
-		{UUID: "uuid-2", Email: "b@example.com"},
+		{UUID: "uuid-1", TelegramUsername: "a@example.com"},
+		{UUID: "uuid-2", TelegramUsername: "b@example.com"},
 	}
 	data, err := generateXrayConfig(443, "127.0.0.1:10085", "", users, nil, MultihopData{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	body := string(data)
-	if !strings.Contains(body, "uuid-1") || !strings.Contains(body, "a@example.com") {
+	if !strings.Contains(body, "uuid-1") || !strings.Contains(body, `"email": "uuid-1"`) {
 		t.Fatalf("missing user in config: %s", body)
 	}
 	if !strings.Contains(body, `"listen": "127.0.0.1:10085"`) {
@@ -112,7 +112,7 @@ func TestGenerateXrayConfigDockerInternalListen(t *testing.T) {
 
 func TestGenerateSingboxConfig(t *testing.T) {
 	users := []models.User{
-		{UUID: "uuid-1", Email: "a@example.com"},
+		{UUID: "uuid-1", TelegramUsername: "a@example.com"},
 	}
 	data, err := generateSingboxConfig(443, "127.0.0.1:9090", users, nil, MultihopData{})
 	if err != nil {

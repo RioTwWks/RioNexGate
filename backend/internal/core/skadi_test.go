@@ -36,7 +36,7 @@ func TestNormalizeCoreType(t *testing.T) {
 
 func TestGenerateSkadiConfigBasic(t *testing.T) {
 	users := []models.User{
-		{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", Email: "a@example.com"},
+		{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", TelegramUsername: "a@example.com"},
 	}
 	data, err := generateSkadiConfig(443, config.SkadiConfig{}, users, nil)
 	if err != nil {
@@ -46,7 +46,7 @@ func TestGenerateSkadiConfigBasic(t *testing.T) {
 	for _, want := range []string{
 		`listen = ["0.0.0.0:443", "[::]:443"]`,
 		`id = "b831381d-6324-4d53-ad4f-8cda48b30811"`,
-		`email = "a@example.com"`,
+		`email = "b831381d-6324-4d53-ad4f-8cda48b30811"`,
 		`[protocol.vless]`,
 		`enabled = true`,
 	} {
@@ -61,7 +61,7 @@ func TestGenerateSkadiConfigBasic(t *testing.T) {
 
 func TestGenerateSkadiConfigStealth(t *testing.T) {
 	users := []models.User{
-		{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", Email: "a@example.com"},
+		{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", TelegramUsername: "a@example.com"},
 	}
 	stealth := testStealthConfig()
 	cfg := config.SkadiConfig{
@@ -97,7 +97,7 @@ func TestGenerateSkadiConfigStealth(t *testing.T) {
 }
 
 func TestAdaptProfilesForSkadi(t *testing.T) {
-	user := models.User{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", Email: "u@test.com"}
+	user := models.User{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", TelegramUsername: "u@test.com"}
 	stealth := testStealthConfig()
 	xrayProfiles := GetClientLinkProfiles("host.example", 443, user, stealth, nil, nil, nil, "")
 	if len(xrayProfiles) < 2 {
@@ -161,7 +161,7 @@ func TestSkadiConfigValidate(t *testing.T) {
 		t.Skip("skadicore binary not in PATH (set SKADICORE_BIN)")
 	}
 
-	users := []models.User{{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", Email: "test@example.com"}}
+	users := []models.User{{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", TelegramUsername: "test@example.com"}}
 	cfg := config.SkadiConfig{
 		APIAddress:     "127.0.0.1:10086",
 		APIToken:       "integration-test-token",
@@ -189,7 +189,7 @@ func TestSkadiConfigValidate(t *testing.T) {
 }
 
 func TestBuildClientConfigSkadi(t *testing.T) {
-	user := models.User{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", Email: "u@test.com"}
+	user := models.User{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", TelegramUsername: "u@test.com"}
 	cfg, err := BuildClientConfig("host.example", 443, user, 10808, testStealthConfig(), nil, nil, nil, nil, "skadi")
 	if err != nil {
 		t.Fatal(err)

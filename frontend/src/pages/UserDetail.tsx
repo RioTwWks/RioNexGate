@@ -188,8 +188,10 @@ export function UserDetail({ userId }: Props) {
       </div>
 
       <PageHeader
-        title={user.email}
-        subtitle={`Expires ${new Date(user.expires_at).toLocaleDateString()}`}
+        title={user.telegram_username}
+        subtitle={`Expires ${new Date(user.expires_at).toLocaleDateString()}${
+          user.telegram_id ? ` · Telegram ID ${user.telegram_id}` : ''
+        }`}
         actions={
           <>
             <StatusBadge active={user.active} expired={expired} />

@@ -78,7 +78,7 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 }
 
 func (b *Bot) handleStart(chatID int64) {
-	msg := "Proxy Manager Bot\n\nCommands:\n/users - list users\n/add <email> [traffic_gb] [expire_days]\n/link <user_id>\n/traffic <user_id>\n/reload - reload core config"
+	msg := "Proxy Manager Bot\n\nCommands:\n/users - list users\n/add <username> [traffic_gb] [expire_days]\n/link <user_id>\n/traffic <user_id>\n/reload - reload core config"
 	b.send(chatID, msg)
 }
 
@@ -101,9 +101,9 @@ func (b *Bot) handleUsers(chatID int64) {
 		if !u.Active {
 			active = "no"
 		}
-		sb.WriteString(fmt.Sprintf("#%d %s — %.2f/%d GB, active: %s\n", u.ID, u.Email, usedGB, u.TrafficGB, active))
+		sb.WriteString(fmt.Sprintf("#%d %s — %.2f/%d GB, active: %s\n", u.ID, u.TelegramUsername, usedGB, u.TrafficGB, active))
 		rows = append(rows, tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData(fmt.Sprintf("#%d %s", u.ID, u.Email), fmt.Sprintf("user:%d", u.ID)),
+			tgbotapi.NewInlineKeyboardButtonData(fmt.Sprintf("#%d %s", u.ID, u.TelegramUsername), fmt.Sprintf("user:%d", u.ID)),
 		))
 	}
 	keyboard := tgbotapi.NewInlineKeyboardMarkup(rows...)
@@ -116,7 +116,7 @@ func (b *Bot) handleUsers(chatID int64) {
 
 func (b *Bot) handleAddUser(chatID int64, args []string) {
 	if len(args) < 1 {
-		b.send(chatID, "Usage: /add <email> [traffic_gb] [expire_days]")
+		b.send(chatID, "Usage: /add <username> [traffic_gb] [expire_days]")
 		return
 	}
 	trafficGB := b.cfg.Limits.DefaultTrafficGB
@@ -132,9 +132,9 @@ func (b *Bot) handleAddUser(chatID int64, args []string) {
 		}
 	}
 	user, err := b.db.CreateUser(db.CreateUserInput{
-		Email:      args[0],
-		TrafficGB:  trafficGB,
-		ExpireDays: expireDays,
+		TelegramUsername: args[0],
+		TrafficGB:        trafficGB,
+		ExpireDays:       expireDays,
 	})
 	if err != nil {
 		b.send(chatID, "Error: "+err.Error())
@@ -177,7 +177,7 @@ func (b *Bot) handleTraffic(chatID int64, args []string) {
 		return
 	}
 	usedGB := float64(user.UsedBytes) / (1024 * 1024 * 1024)
-	b.send(chatID, fmt.Sprintf("User #%d %s: %.2f / %d GB used", user.ID, user.Email, usedGB, user.TrafficGB))
+	b.send(chatID, fmt.Sprintf("User #%d %s: %.2f / %d GB used", user.ID, user.TelegramUsername, usedGB, user.TrafficGB))
 }
 
 func (b *Bot) handleReload(chatID int64) {

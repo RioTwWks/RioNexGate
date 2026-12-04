@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 
 export interface UserFormData {
-  email: string;
+  telegram_username: string;
+  telegram_id?: number;
   traffic_gb: number;
   expire_days: number;
   active?: boolean;
@@ -25,7 +26,8 @@ export function UserForm({
   showExpireDays = true,
   extra,
 }: Props) {
-  const [email, setEmail] = useState(initial?.email ?? '');
+  const [username, setUsername] = useState(initial?.telegram_username ?? '');
+  const [telegramId, setTelegramId] = useState(initial?.telegram_id ? String(initial.telegram_id) : '');
   const [trafficGb, setTrafficGb] = useState(initial?.traffic_gb ?? 50);
   const [expireDays, setExpireDays] = useState(initial?.expire_days ?? 30);
   const [active, setActive] = useState(initial?.active ?? true);
@@ -37,7 +39,13 @@ export function UserForm({
     setLoading(true);
     setError('');
     try {
-      await onSubmit({ email, traffic_gb: trafficGb, expire_days: expireDays, active });
+      await onSubmit({
+        telegram_username: username,
+        telegram_id: telegramId !== '' ? Number(telegramId) : undefined,
+        traffic_gb: trafficGb,
+        expire_days: expireDays,
+        active,
+      });
     } catch (err: unknown) {
       const msg =
         err && typeof err === 'object' && 'response' in err
@@ -53,12 +61,24 @@ export function UserForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && <p className="alert-error">{error}</p>}
       <div>
-        <label className="label">Email</label>
+        <label className="label">Telegram username (@nick)</label>
         <input
-          type="email"
+          type="text"
           required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          placeholder="@username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          className="input"
+        />
+      </div>
+      <div>
+        <label className="label">Telegram ID</label>
+        <input
+          type="number"
+          min={1}
+          placeholder="Optional numeric Telegram user id"
+          value={telegramId}
+          onChange={(e) => setTelegramId(e.target.value)}
           className="input"
         />
       </div>
@@ -84,7 +104,7 @@ export function UserForm({
           />
         </div>
       )}
-      {initial?.email !== undefined && (
+      {initial?.telegram_username !== undefined && (
         <label className="flex items-center gap-2 text-sm text-slate-300">
           <input
             type="checkbox"

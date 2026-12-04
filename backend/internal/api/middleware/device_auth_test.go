@@ -25,7 +25,7 @@ func TestDeviceTokenAuth(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user, err := database.CreateUser(db.CreateUserInput{Email: "dev@test.com", TrafficGB: 1, ExpireDays: 7})
+	user, err := database.CreateUser(db.CreateUserInput{TelegramUsername: "dev@test.com", TrafficGB: 1, ExpireDays: 7})
 	if err != nil {
 		t.Fatal(err)
 	}

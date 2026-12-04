@@ -246,14 +246,14 @@ func (m *manager) collectStats() {
 	var xrayDialErr error
 	xrayOK := false
 	for _, user := range users {
-		emails, err := m.db.ListUserExitEmails(user.ID)
-		if err != nil || len(emails) == 0 {
-			emails = []string{user.Email}
+		keys, err := m.db.ListUserExitUUIDs(user.ID)
+		if err != nil || len(keys) == 0 {
+			keys = []string{user.UUID}
 		}
 		var up, down int64
 		gotXray := false
-		for _, email := range emails {
-			u, d, err := m.fetchUserStats(email)
+		for _, key := range keys {
+			u, d, err := m.fetchUserStats(key)
 			if err != nil {
 				if xrayDialErr == nil {
 					xrayDialErr = err
@@ -309,7 +309,7 @@ func (m *manager) collectStats() {
 	}
 }
 
-func (m *manager) fetchUserStats(email string) (int64, int64, error) {
+func (m *manager) fetchUserStats(key string) (int64, int64, error) {
 	if m.Type() != "xray" {
 		return 0, 0, fmt.Errorf("stats not implemented for %s", m.Type())
 	}
@@ -318,11 +318,11 @@ func (m *manager) fetchUserStats(email string) (int64, int64, error) {
 		return 0, 0, fmt.Errorf("xray api address not configured")
 	}
 
-	up, err := queryXrayStatGRPC(apiAddr, "user>>>"+email+">>>traffic>>>uplink")
+	up, err := queryXrayStatGRPC(apiAddr, "user>>>"+key+">>>traffic>>>uplink")
 	if err != nil {
 		return 0, 0, err
 	}
-	down, err := queryXrayStatGRPC(apiAddr, "user>>>"+email+">>>traffic>>>downlink")
+	down, err := queryXrayStatGRPC(apiAddr, "user>>>"+key+">>>traffic>>>downlink")
 	if err != nil {
 		return 0, 0, err
 	}

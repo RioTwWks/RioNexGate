@@ -5,7 +5,8 @@ import "time"
 type User struct {
 	ID                uint      `gorm:"primaryKey" json:"id"`
 	UUID              string    `gorm:"uniqueIndex;size:36" json:"uuid"`
-	Email             string    `gorm:"uniqueIndex" json:"email"`
+	TelegramUsername  string    `gorm:"uniqueIndex;size:255" json:"telegram_username"`
+	TelegramID        *int64    `gorm:"uniqueIndex" json:"telegram_id,omitempty"`
 	SubscriptionToken string    `gorm:"uniqueIndex;size:64" json:"subscription_token,omitempty"`
 	TrafficGB         int64     `json:"traffic_gb"`
 	UsedBytes         int64     `json:"-"`

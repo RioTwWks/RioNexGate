@@ -16,7 +16,8 @@ import (
 type UserDTO struct {
 	ID                uint      `json:"id"`
 	UUID              string    `json:"uuid"`
-	Email             string    `json:"email"`
+	TelegramUsername  string    `json:"telegram_username"`
+	TelegramID        *int64    `json:"telegram_id,omitempty"`
 	TrafficGB         int64     `json:"traffic_gb"`
 	UsedGB            float64   `json:"used_gb"`
 	ExpiresAt         time.Time `json:"expires_at"`
@@ -33,7 +34,8 @@ func toUserDTO(u models.User) UserDTO {
 	return UserDTO{
 		ID:                u.ID,
 		UUID:              u.UUID,
-		Email:             u.Email,
+		TelegramUsername:  u.TelegramUsername,
+		TelegramID:        u.TelegramID,
 		TrafficGB:         u.TrafficGB,
 		UsedGB:            float64(u.UsedBytes) / (1024 * 1024 * 1024),
 		ExpiresAt:         u.ExpiresAt,
@@ -79,20 +81,22 @@ func (h *Handler) enrichUserDTO(r *http.Request, dto UserDTO) UserDTO {
 }
 
 type CreateUserRequest struct {
-	Email      string `json:"email"`
-	TrafficGB  int64  `json:"traffic_gb"`
-	ExpireDays int    `json:"expire_days"`
+	TelegramUsername string `json:"telegram_username"`
+	TelegramID       *int64 `json:"telegram_id"`
+	TrafficGB        int64  `json:"traffic_gb"`
+	ExpireDays       int    `json:"expire_days"`
 }
 
 type UpdateUserRequest struct {
-	Email       *string    `json:"email"`
-	TrafficGB   *int64     `json:"traffic_gb"`
-	ExpireDays  *int       `json:"expire_days"`
-	Active      *bool      `json:"active"`
-	ExpiresAt   *time.Time `json:"expires_at"`
-	EntryNodeID *uint      `json:"entry_node_id"`
-	ExitNodeID  *uint      `json:"exit_node_id"`
-	ClearChain  bool       `json:"clear_chain"`
+	TelegramUsername *string    `json:"telegram_username"`
+	TelegramID       *int64     `json:"telegram_id"`
+	TrafficGB        *int64     `json:"traffic_gb"`
+	ExpireDays       *int       `json:"expire_days"`
+	Active           *bool      `json:"active"`
+	ExpiresAt        *time.Time `json:"expires_at"`
+	EntryNodeID      *uint      `json:"entry_node_id"`
+	ExitNodeID       *uint      `json:"exit_node_id"`
+	ClearChain       bool       `json:"clear_chain"`
 }
 
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
@@ -121,9 +125,10 @@ func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		req.ExpireDays = h.cfg.Limits.DefaultExpireDays
 	}
 	user, err := h.db.CreateUser(db.CreateUserInput{
-		Email:      req.Email,
-		TrafficGB:  req.TrafficGB,
-		ExpireDays: req.ExpireDays,
+		TelegramUsername: req.TelegramUsername,
+		TelegramID:       req.TelegramID,
+		TrafficGB:        req.TrafficGB,
+		ExpireDays:       req.ExpireDays,
 	})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -157,13 +162,14 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := db.UpdateUserInput{
-		Email:       req.Email,
-		TrafficGB:   req.TrafficGB,
-		Active:      req.Active,
-		ExpiresAt:   req.ExpiresAt,
-		EntryNodeID: req.EntryNodeID,
-		ExitNodeID:  req.ExitNodeID,
-		ClearChain:  req.ClearChain,
+		TelegramUsername: req.TelegramUsername,
+		TelegramID:       req.TelegramID,
+		TrafficGB:        req.TrafficGB,
+		Active:           req.Active,
+		ExpiresAt:        req.ExpiresAt,
+		EntryNodeID:      req.EntryNodeID,
+		ExitNodeID:       req.ExitNodeID,
+		ClearChain:       req.ClearChain,
 	}
 	if req.EntryNodeID != nil {
 		node, err := h.db.GetNode(*req.EntryNodeID)

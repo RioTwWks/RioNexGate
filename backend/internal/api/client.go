@@ -26,10 +26,10 @@ type ClientMetrics struct {
 }
 
 type RegisterRequest struct {
-	UserID      uint   `json:"user_id"`
-	Email       string `json:"email"`
-	Label       string `json:"label"`
-	InviteToken string `json:"invite_token"`
+	UserID           uint   `json:"user_id"`
+	TelegramUsername string `json:"telegram_username"`
+	Label            string `json:"label"`
+	InviteToken      string `json:"invite_token"`
 }
 
 type RegisterResponse struct {
@@ -90,11 +90,11 @@ func (h *Handler) RegisterClient(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "invite does not match user_id")
 			return
 		}
-		if req.Email != "" {
-			u, err := h.db.GetUserByEmail(req.Email)
+		if req.TelegramUsername != "" {
+			u, err := h.db.GetUserByTelegramUsername(req.TelegramUsername)
 			if err != nil || u.ID != userID {
 				atomic.AddInt64(&h.metrics.RegistrationFails, 1)
-				writeError(w, http.StatusForbidden, "invite does not match email")
+				writeError(w, http.StatusForbidden, "invite does not match telegram username")
 				return
 			}
 		}
@@ -102,8 +102,8 @@ func (h *Handler) RegisterClient(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case req.UserID > 0:
 			userID = req.UserID
-		case req.Email != "":
-			user, err := h.db.GetUserByEmail(req.Email)
+		case req.TelegramUsername != "":
+			user, err := h.db.GetUserByTelegramUsername(req.TelegramUsername)
 			if err != nil {
 				atomic.AddInt64(&h.metrics.RegistrationFails, 1)
 				writeError(w, http.StatusNotFound, "user not found")
@@ -112,7 +112,7 @@ func (h *Handler) RegisterClient(w http.ResponseWriter, r *http.Request) {
 			userID = user.ID
 		default:
 			atomic.AddInt64(&h.metrics.RegistrationFails, 1)
-			writeError(w, http.StatusBadRequest, "user_id or email is required")
+			writeError(w, http.StatusBadRequest, "user_id or telegram_username is required")
 			return
 		}
 	}

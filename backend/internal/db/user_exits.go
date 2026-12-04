@@ -20,26 +20,27 @@ func (d *DB) ListUserExits(userID uint) ([]models.UserExit, error) {
 	return rows, err
 }
 
-// ListUserExitEmails returns all routing emails for stats aggregation.
-func (d *DB) ListUserExitEmails(userID uint) ([]string, error) {
+// ListUserExitUUIDs returns all Xray client routing keys (per-exit UUIDs) for
+// stats aggregation.
+func (d *DB) ListUserExitUUIDs(userID uint) ([]string, error) {
 	user, err := d.GetUser(userID)
 	if err != nil {
 		return nil, err
 	}
-	emails := []string{user.Email}
+	keys := []string{user.UUID}
 	rows, err := d.ListUserExits(userID)
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{user.Email: true}
+	seen := map[string]bool{user.UUID: true}
 	for _, r := range rows {
-		if r.Email == "" || seen[r.Email] {
+		if r.UUID == "" || seen[r.UUID] {
 			continue
 		}
-		seen[r.Email] = true
-		emails = append(emails, r.Email)
+		seen[r.UUID] = true
+		keys = append(keys, r.UUID)
 	}
-	return emails, nil
+	return keys, nil
 }
 
 // ResolveUserExitNodes returns exit nodes bound to the user (via user_exits),
@@ -112,7 +113,7 @@ func (d *DB) SetUserExits(userID uint, exitNodeIDs []uint) (*models.User, error)
 		exits = append(exits, prepared{node: *node, priority: (i + 1) * 100})
 	}
 
-	// Preserve UUID/email for exits that remain assigned so client profiles stay stable.
+	// Preserve UUID for exits that remain assigned so client profiles stay stable.
 	existing, _ := d.ListUserExits(userID)
 	prevByNode := make(map[uint]models.UserExit, len(existing))
 	for _, row := range existing {
@@ -130,26 +131,18 @@ func (d *DB) SetUserExits(userID uint, exitNodeIDs []uint) (*models.User, error)
 
 		for i, ex := range exits {
 			primary := i == 0
-			slug := models.ExitSlug(ex.node)
 			clientUUID := user.UUID
-			clientEmail := user.Email
 			if !primary {
 				if prev, ok := prevByNode[ex.node.ID]; ok && prev.UUID != "" && prev.UUID != user.UUID {
 					clientUUID = prev.UUID
-					clientEmail = prev.Email
-					if clientEmail == "" {
-						clientEmail = models.ExitRouteEmail(user.Email, slug, false)
-					}
 				} else {
 					clientUUID = uuid.New().String()
-					clientEmail = models.ExitRouteEmail(user.Email, slug, false)
 				}
 			}
 			row := models.UserExit{
 				UserID:   userID,
 				NodeID:   ex.node.ID,
 				UUID:     clientUUID,
-				Email:    clientEmail,
 				Priority: ex.priority,
 				Active:   true,
 			}
@@ -189,7 +182,6 @@ func (d *DB) BackfillUserExits() error {
 			UserID:   u.ID,
 			NodeID:   node.ID,
 			UUID:     u.UUID,
-			Email:    u.Email,
 			Priority: 100,
 			Active:   true,
 		}
@@ -239,7 +231,6 @@ func (d *DB) ListUserExitAssignments(userID uint) ([]models.UserExitAssignment, 
 			UserID:   user.ID,
 			NodeID:   node.ID,
 			UUID:     user.UUID,
-			Email:    user.Email,
 			Priority: 100,
 			Active:   true,
 		},

@@ -30,7 +30,7 @@ func TestSetUserExitsMultiAndPreserveUUID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user, err := d.CreateUser(CreateUserInput{Email: "multi@example.com", TrafficGB: 10, ExpireDays: 30})
+	user, err := d.CreateUser(CreateUserInput{TelegramUsername: "multi", TrafficGB: 10, ExpireDays: 30})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,14 +47,13 @@ func TestSetUserExitsMultiAndPreserveUUID(t *testing.T) {
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("want 2 exits, got %d err=%v", len(rows), err)
 	}
-	if rows[0].UUID != user.UUID || rows[0].Email != user.Email {
+	if rows[0].UUID != user.UUID {
 		t.Fatalf("primary must keep panel identity: %+v", rows[0])
 	}
-	if rows[1].UUID == user.UUID || rows[1].Email == user.Email {
+	if rows[1].UUID == user.UUID {
 		t.Fatalf("secondary must have distinct identity: %+v", rows[1])
 	}
 	secondaryUUID := rows[1].UUID
-	secondaryEmail := rows[1].Email
 
 	// Re-save same exits (order swap: DE first becomes primary)
 	user, err = d.SetUserExits(user.ID, []uint{de.ID, nl.ID})
@@ -73,7 +72,6 @@ func TestSetUserExitsMultiAndPreserveUUID(t *testing.T) {
 	// DE is now primary so it gets panel UUID. NL as secondary: previously had panel UUID,
 	// so preservation only applies when prev.UUID != user.UUID. NL will get a fresh UUID.
 	_ = secondaryUUID
-	_ = secondaryEmail
 
 	// Bind NL+DE again with NL primary; secondary DE should preserve its UUID from when it was secondary before reorder...
 	// After reorder DE is primary (panel UUID). Set back NL, DE:
@@ -86,15 +84,14 @@ func TestSetUserExitsMultiAndPreserveUUID(t *testing.T) {
 		t.Fatalf("want 2, got %d", len(rows))
 	}
 	deUUID := rows[1].UUID
-	deEmail := rows[1].Email
 
 	user, err = d.SetUserExits(user.ID, []uint{nl.ID, de.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	rows, _ = d.ListUserExits(user.ID)
-	if rows[1].UUID != deUUID || rows[1].Email != deEmail {
-		t.Fatalf("secondary UUID/email must be stable on re-save: got %+v want %s / %s", rows[1], deUUID, deEmail)
+	if rows[1].UUID != deUUID {
+		t.Fatalf("secondary UUID must be stable on re-save: got %+v want %s", rows[1], deUUID)
 	}
 
 	assignments, err := d.ListUserExitAssignments(user.ID)
@@ -105,8 +102,8 @@ func TestSetUserExitsMultiAndPreserveUUID(t *testing.T) {
 		t.Fatalf("unexpected regions: %+v", assignments)
 	}
 
-	emails, err := d.ListUserExitEmails(user.ID)
-	if err != nil || len(emails) != 2 {
-		t.Fatalf("emails: %v err=%v", emails, err)
+	keys, err := d.ListUserExitUUIDs(user.ID)
+	if err != nil || len(keys) != 2 {
+		t.Fatalf("keys: %v err=%v", keys, err)
 	}
 }

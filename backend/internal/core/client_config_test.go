@@ -10,7 +10,7 @@ import (
 func TestBuildSubscriptionBase64(t *testing.T) {
 	user := models.User{
 		UUID:  "550e8400-e29b-41d4-a716-446655440000",
-		Email: "test@example.com",
+		TelegramUsername: "test@example.com",
 	}
 	links := BuildSubscriptionLinks("example.com", 443, user, nil, nil, nil, nil, nil, "xray")
 	if !strings.Contains(strings.Join(links, "\n"), "vless://") {
@@ -21,7 +21,7 @@ func TestBuildSubscriptionBase64(t *testing.T) {
 func TestBuildClientConfigHash(t *testing.T) {
 	user := models.User{
 		UUID:  "550e8400-e29b-41d4-a716-446655440000",
-		Email: "test@example.com",
+		TelegramUsername: "test@example.com",
 	}
 	cfg, err := BuildClientConfig("example.com", 443, user, 10808, nil, nil, nil, nil, nil, "xray")
 	if err != nil {
@@ -43,7 +43,7 @@ func TestVlessLinkPort(t *testing.T) {
 	if p := vlessLinkPort(link, 443); p != 8443 {
 		t.Fatalf("expected 8443, got %d", p)
 	}
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	cfg, err := BuildClientConfig("host.example", 443, user, 10808, testStealthConfig(), nil, nil, nil, nil, "xray")
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestVlessLinkPort(t *testing.T) {
 }
 
 func TestBuildClientConfigStealthProfiles(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	cfg, err := BuildClientConfig("host.example", 443, user, 10808, testStealthConfig(), nil, nil, nil, nil, "xray")
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestBuildClientConfigStealthProfiles(t *testing.T) {
 }
 
 func TestBuildClientConfigStealthOmitsLegacyServers(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	cfg, err := BuildClientConfig("host.example", 443, user, 10808, testStealthConfig(), nil, nil, nil, nil, "xray")
 	if err != nil {
 		t.Fatal(err)
@@ -88,8 +88,8 @@ func TestBuildClientConfigStealthOmitsLegacyServers(t *testing.T) {
 }
 
 func TestVlessTransportParamsIncludesReality(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
-	link := buildVLESSRealityVisionLink("host.example", 8443, user, testStealthConfig(), user.Email)
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
+	link := buildVLESSRealityVisionLink("host.example", 8443, user, testStealthConfig(), user.TelegramUsername)
 	params := vlessTransportParams(link)
 	for _, key := range []string{"security", "flow", "sni", "fp", "pbk", "sid"} {
 		if params[key] == "" {
@@ -107,11 +107,11 @@ func TestVlessTransportParamsIncludesReality(t *testing.T) {
 func TestVlessTransportParamsStripsFragmentWithEmail(t *testing.T) {
 	// type is the last query key alphabetically; without fragment stripping it becomes
 	// "tcp#test@test.test-vision" and breaks RioNexTunnel transport parsing.
-	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@test.test"}
+	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@test.test"}
 	stealth := testStealthConfig()
 	stealth.Reality.ServerNames = []string{"www.bol.com"}
 	stealth.Reality.Dest = "www.bol.com:443"
-	link := buildVLESSRealityVisionLink("rio2skadi.ru", 8443, user, stealth, user.Email)
+	link := buildVLESSRealityVisionLink("rio2skadi.ru", 8443, user, stealth, user.TelegramUsername)
 	if !strings.Contains(link, "#test@test.test-vision") {
 		t.Fatalf("expected vision fragment in link, got %s", link)
 	}

@@ -14,7 +14,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
         {
           "uuid": "{{$u.UUID}}",
-          "name": {{jsonString $u.Email}}
+          "name": {{jsonString $u.TelegramUsername}}
         }
 {{- end}}
       ],
@@ -48,7 +48,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
         {
           "uuid": "{{$u.UUID}}",
-          "name": {{jsonString $u.Email}},
+          "name": {{jsonString $u.TelegramUsername}},
           "flow": "xtls-rprx-vision"
         }
 {{- end}}
@@ -78,7 +78,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
         {
           "uuid": "{{$u.UUID}}",
-          "name": {{jsonString $u.Email}}
+          "name": {{jsonString $u.TelegramUsername}}
         }
 {{- end}}
       ],
@@ -99,7 +99,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
         {
           "uuid": "{{$u.UUID}}",
-          "name": {{jsonString $u.Email}}
+          "name": {{jsonString $u.TelegramUsername}}
         }
 {{- end}}
       ],

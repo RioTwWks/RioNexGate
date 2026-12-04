@@ -29,7 +29,7 @@ func TestNodeCRUDAndChainResolution(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user, err := d.CreateUser(CreateUserInput{Email: "chain@example.com", TrafficGB: 1, ExpireDays: 1})
+	user, err := d.CreateUser(CreateUserInput{TelegramUsername: "chain@example.com", TrafficGB: 1, ExpireDays: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

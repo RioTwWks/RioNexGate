@@ -126,7 +126,7 @@ func buildVLESSRealityTCPLink(host string, port int, user models.User, stealth *
 	params.Set("fp", stealth.FingerprintOrDefault())
 	params.Set("pbk", stealth.Reality.PublicKey)
 	params.Set("sid", stealth.PrimaryShortID())
-	fragment := url.PathEscape(user.Email + "-reality-tcp")
+	fragment := url.PathEscape(user.TelegramUsername + "-reality-tcp")
 	return fmt.Sprintf("vless://%s@%s:%d?%s#%s",
 		user.UUID, host, port, params.Encode(), fragment)
 }
@@ -149,7 +149,7 @@ func adaptProfilesForSkadi(host string, listenPort int, user models.User, stealt
 		out = append(out, LinkProfile{
 			Profile: "skadi-xhttp", Transport: "xhttp", Priority: priority,
 			Port: port, Tags: "skadi,xhttp-anti-dpi",
-			Link: buildVLESSRealityXHTTPLink(host, port, user, stealth, user.Email),
+			Link: buildVLESSRealityXHTTPLink(host, port, user, stealth, user.TelegramUsername),
 		})
 		priority++
 	}

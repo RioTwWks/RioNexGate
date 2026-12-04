@@ -19,9 +19,9 @@ type MultihopOutbound struct {
 	Chain bool
 }
 
-// MultihopRouting maps inbound client emails to an exit outbound tag.
+// MultihopRouting maps inbound client UUIDs to an exit outbound tag.
 type MultihopRouting struct {
-	UserEmails  []string
+	UserUUIDs   []string
 	OutboundTag string
 }
 
@@ -54,7 +54,7 @@ func ResolveClientEndpoint(publicHost string, listenPort int, user models.User, 
 }
 
 // ExpandInboundUsers turns panel users + exit assignments into inbound VLESS clients.
-// One panel user with N exits becomes N inbound clients (different UUID/email per exit)
+// One panel user with N exits becomes N inbound clients (different UUID per exit)
 // so the entry core can route each country selection independently.
 func ExpandInboundUsers(users []models.User, assignments []models.UserExitAssignment) []models.User {
 	byUser := map[uint][]models.UserExitAssignment{}
@@ -71,7 +71,6 @@ func ExpandInboundUsers(users []models.User, assignments []models.UserExitAssign
 		for _, a := range as {
 			client := u
 			client.UUID = a.UserExit.UUID
-			client.Email = a.UserExit.Email
 			out = append(out, client)
 		}
 	}
@@ -96,7 +95,6 @@ func BuildMultihopData(multihop *config.MultihopConfig, users []models.User, exi
 				UserID: user.ID,
 				NodeID: exit.ID,
 				UUID:   user.UUID,
-				Email:  user.Email,
 			},
 			Node: *exit,
 		})
@@ -105,7 +103,7 @@ func BuildMultihopData(multihop *config.MultihopConfig, users []models.User, exi
 }
 
 // BuildMultihopDataFromAssignments builds outbounds for every referenced exit and
-// routes each assignment email to that exit's chain tag.
+// routes each assignment UUID to that exit's chain tag.
 func BuildMultihopDataFromAssignments(multihop *config.MultihopConfig, assignments []models.UserExitAssignment) MultihopData {
 	if multihop == nil || !multihop.IsEntryNode() || len(assignments) == 0 {
 		return MultihopData{}
@@ -128,12 +126,12 @@ func BuildMultihopDataFromAssignments(multihop *config.MultihopConfig, assignmen
 				Chain: true,
 			}
 		}
-		email := a.UserExit.Email
-		if email == "" {
+		key := a.UserExit.UUID
+		if key == "" {
 			continue
 		}
 		tag := exit.OutboundTag()
-		routeByTag[tag] = append(routeByTag[tag], email)
+		routeByTag[tag] = append(routeByTag[tag], key)
 	}
 
 	if len(outboundByID) == 0 {
@@ -144,9 +142,9 @@ func BuildMultihopDataFromAssignments(multihop *config.MultihopConfig, assignmen
 	for _, ob := range outboundByID {
 		data.Outbounds = append(data.Outbounds, ob)
 	}
-	for tag, emails := range routeByTag {
+	for tag, keys := range routeByTag {
 		data.Routings = append(data.Routings, MultihopRouting{
-			UserEmails:  emails,
+			UserUUIDs:   keys,
 			OutboundTag: tag,
 		})
 	}

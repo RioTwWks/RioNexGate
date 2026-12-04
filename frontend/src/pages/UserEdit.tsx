@@ -63,7 +63,7 @@ export function UserEdit({ userId }: Props) {
     <div className="page">
       <PageHeader
         title="Edit user"
-        subtitle={user.email}
+        subtitle={user.telegram_username}
         actions={
           <>
             <Link to={`/users/${user.id}`} className="btn-secondary">
@@ -83,11 +83,12 @@ export function UserEdit({ userId }: Props) {
         <section className="card-pad space-y-4">
           <div>
             <h2 className="text-lg font-medium">Account</h2>
-            <p className="text-xs text-slate-500 mt-1">Email, traffic quota, and active flag</p>
+            <p className="text-xs text-slate-500 mt-1">Telegram username, ID, traffic quota, and active flag</p>
           </div>
           <UserForm
             initial={{
-              email: user.email,
+              telegram_username: user.telegram_username,
+              telegram_id: user.telegram_id ?? undefined,
               traffic_gb: user.traffic_gb,
               expire_days: 30,
               active: user.active,
@@ -99,7 +100,8 @@ export function UserEdit({ userId }: Props) {
               setSaved('');
               try {
                 const res = await api.put<User>(`/users/${user.id}`, {
-                  email: data.email,
+                  telegram_username: data.telegram_username,
+                  telegram_id: data.telegram_id,
                   traffic_gb: data.traffic_gb,
                   active: data.active,
                 });

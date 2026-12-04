@@ -112,7 +112,7 @@ func TestAPIE2E_UserCRUDAndLinks(t *testing.T) {
 	}
 
 	// create user
-	body := []byte(`{"email":"e2e@example.com","traffic_gb":5,"expire_days":14}`)
+	body := []byte(`{"telegram_username":"e2e@example.com","traffic_gb":5,"expire_days":14}`)
 	req, _ = http.NewRequest(http.MethodPost, base+"/users", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	authHeader(req)
@@ -125,7 +125,7 @@ func TestAPIE2E_UserCRUDAndLinks(t *testing.T) {
 	}
 	var user struct {
 		ID    uint   `json:"id"`
-		Email string `json:"email"`
+		TelegramUsername string `json:"telegram_username"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&user); err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ func TestRioNexTunnelClientFlow(t *testing.T) {
 		req.Header.Set("X-API-Key", "test-secret-key16")
 	}
 
-	body := []byte(`{"email":"client@example.com","traffic_gb":5,"expire_days":14}`)
+	body := []byte(`{"telegram_username":"client@example.com","traffic_gb":5,"expire_days":14}`)
 	req, _ := http.NewRequest(http.MethodPost, base+"/users", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	authHeader(req)
@@ -323,7 +323,7 @@ func TestRioNexTunnelClientFlow(t *testing.T) {
 		t.Fatalf("subscription missing vless link: %s", decoded)
 	}
 
-	updateBody := []byte(`{"email":"client-updated@example.com"}`)
+	updateBody := []byte(`{"telegram_username":"client-updated@example.com"}`)
 	req, _ = http.NewRequest(http.MethodPut, base+"/users/"+strconv.FormatUint(uint64(user.ID), 10), bytes.NewReader(updateBody))
 	req.Header.Set("Content-Type", "application/json")
 	authHeader(req)
@@ -391,7 +391,7 @@ func TestInviteTokenRegistration(t *testing.T) {
 	client := &http.Client{Timeout: 5 * time.Second}
 	base := srv.URL + "/api"
 
-	body := []byte(`{"email":"invitee@example.com","traffic_gb":5,"expire_days":14}`)
+	body := []byte(`{"telegram_username":"invitee@example.com","traffic_gb":5,"expire_days":14}`)
 	req, _ := http.NewRequest(http.MethodPost, base+"/users", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-API-Key", "test-secret-key16")

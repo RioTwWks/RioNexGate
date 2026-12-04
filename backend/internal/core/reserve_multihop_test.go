@@ -37,14 +37,14 @@ func TestBuildHysteria2ReserveLinkRequiresConfig(t *testing.T) {
 }
 
 func TestGetClientLinkProfilesForExitsHysteria2Reserve(t *testing.T) {
-	user := models.User{ID: 1, UUID: "uuid-primary", Email: "user@example.com"}
+	user := models.User{ID: 1, UUID: "uuid-primary", TelegramUsername: "user@example.com"}
 	stealth := testStealthConfig()
 	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
 	nl := testExitNodeWithHysteria2("nl", "nl.example.com", "NL", "reserve-nl")
 	de := testExitNodeWithHysteria2("de", "de.example.com", "DE", "reserve-de")
 	assignments := []models.UserExitAssignment{
-		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary", Email: "user@example.com"}, Node: nl},
-		{UserExit: models.UserExit{UserID: 1, NodeID: 11, UUID: "uuid-de", Email: "user@example.com/de"}, Node: de},
+		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary"}, Node: nl},
+		{UserExit: models.UserExit{UserID: 1, NodeID: 11, UUID: "uuid-de"}, Node: de},
 	}
 
 	profiles := GetClientLinkProfilesForExits("entry.ru.example", 443, user, stealth, nil, multihop, assignments)
@@ -69,7 +69,7 @@ func TestGetClientLinkProfilesForExitsHysteria2Reserve(t *testing.T) {
 }
 
 func TestGetClientLinkProfilesForExitsAWGOnce(t *testing.T) {
-	user := models.User{ID: 1, UUID: "uuid-primary", Email: "user@example.com"}
+	user := models.User{ID: 1, UUID: "uuid-primary", TelegramUsername: "user@example.com"}
 	stealth := testStealthConfig()
 	stealth.AWG = *testAWGConfig()
 	peer := testAWGPeer()
@@ -77,8 +77,8 @@ func TestGetClientLinkProfilesForExitsAWGOnce(t *testing.T) {
 	nl := models.Node{ID: 10, Name: "NL-AMS", Region: "NL", Role: models.NodeRoleExit, Active: true}
 	de := models.Node{ID: 11, Name: "DE-FRA", Region: "DE", Role: models.NodeRoleExit, Active: true}
 	assignments := []models.UserExitAssignment{
-		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary", Email: "user@example.com"}, Node: nl},
-		{UserExit: models.UserExit{UserID: 1, NodeID: 11, UUID: "uuid-de", Email: "user@example.com/de"}, Node: de},
+		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary"}, Node: nl},
+		{UserExit: models.UserExit{UserID: 1, NodeID: 11, UUID: "uuid-de"}, Node: de},
 	}
 
 	profiles := GetClientLinkProfilesForExits("entry.ru.example", 443, user, stealth, peer, multihop, assignments)

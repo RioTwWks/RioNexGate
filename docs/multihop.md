@@ -72,7 +72,7 @@ sequenceDiagram
 
   Client->>RU: VLESS handshake (Reality/XHTTP/Vision)
   Note over Client,RU: DPI sees client ↔ RU only
-  RU->>RU: Routing rule matches user email
+  RU->>RU: Routing rule matches user UUID
   RU->>EU: VLESS outbound (relay UUID + hop transport)
   EU->>Web: TCP/TLS to destination
   Web-->>EU: Response
@@ -112,7 +112,7 @@ ASCII equivalent:
 
 1. A **VLESS outbound** to the exit `address:port` with credentials from the node record (tag: `exit-<name>`).
 2. A **freedom outbound** with `proxySettings` chaining through that VLESS outbound (tag: `exit-<name>-chain`).
-3. A **routing rule** mapping user emails to the chained outbound tag (`exit-<name>-chain`).
+3. A **routing rule** mapping user UUIDs to the chained outbound tag (`exit-<name>-chain`).
 
 See [`backend/internal/core/templates/xray.json.tmpl`](../backend/internal/core/templates/xray.json.tmpl) and [`multihop.go`](../backend/internal/core/multihop.go).
 
@@ -433,7 +433,7 @@ make dev-cores
 
 1. Open `http://eu.example.com:8888` (firewall-restricted).
 2. **Users** → **Add user**.
-3. Email: `relay@eu.internal` (any unique email).
+3. Telegram username: `relay` (any unique name).
 4. Copy the user's **UUID** from the user detail page — this becomes `credentials.uuid` on RU.
 
 **B1.6** Record EU hop parameters for the RU exit node:
@@ -468,7 +468,7 @@ Use when you do not want a panel on EU. Create `/etc/xray/config.json`:
         "clients": [
           {
             "id": "550e8400-e29b-41d4-a716-446655440000",
-            "email": "relay@eu.internal",
+            "email": "550e8400-e29b-41d4-a716-446655440000",
             "flow": "xtls-rprx-vision",
             "level": 0
           }
@@ -690,7 +690,7 @@ From `multihop.go`:
 1. `BuildMultihopData` runs only if `multihop.IsEntryNode()` and there is at least one exit node in the database.
 2. For each **active user** with a resolvable exit (`ResolveUserExitNode`), an outbound entry is created keyed by exit node ID.
 3. Outbound tag = `exit-<name>` via `Node.OutboundTag()`.
-4. User emails sharing the same exit are grouped into one routing rule targeting `exit-<name>-chain`.
+4. User UUIDs sharing the same exit are grouped into one routing rule targeting `exit-<name>-chain`.
 
 ### Template excerpt — VLESS outbound to exit
 
@@ -870,7 +870,7 @@ Example response:
 }
 ```
 
-Subscription then lists Vision profiles labeled by region (e.g. `#NL-vision`, `#DE-vision`) with a distinct UUID/email per exit so the entry core can route each country independently.
+Subscription then lists Vision profiles labeled by region (e.g. `#NL-vision`, `#DE-vision`) with a distinct UUID per exit so the entry core can route each country independently.
 
 ### API — auto mode (clear explicit bindings)
 
@@ -1143,7 +1143,7 @@ docker compose logs -f xray-core
 ### 7. API chain state
 
 ```bash
-curl -s -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users/1 | jq '{email, entry_node_id, exit_node_id}'
+curl -s -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users/1 | jq '{telegram_username, telegram_id, entry_node_id, exit_node_id}'
 ```
 
 ---
@@ -1208,7 +1208,7 @@ curl -s -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users/1 | jq '{email,
 - [ ] Users: `entry_node_id` assigned or `public_host` correct
 - [ ] `xray run -test` passes on entry
 - [ ] Config contains `exit-<name>` and `exit-<name>-chain`
-- [ ] Routing rules map user emails to `-chain` tag
+- [ ] Routing rules map user UUIDs to `-chain` tag
 - [ ] Subscription shows entry host only
 - [ ] Egress IP test shows EU
 - [ ] Panel API key rotated from default
@@ -1271,7 +1271,7 @@ A: Enable multihop, register exit, assign users, reload. Client links unchanged 
 | **TCP-only health** | `/api/nodes/{id}/health` does not validate VLESS, UUID, or Reality handshake. |
 | **UI credentials fields** | Node form exposes UUID, public key, short ID only. Full JSON (flow, network, path) via API. |
 | **Stats on sing-box** | Traffic stats collector is Xray-only (`fetchUserStats`). |
-| **No per-domain split** | Multihop rules route by client email, not destination domain. One user may bind **multiple exits** (`exit_node_ids`); each country is a separate inbound identity / subscription server. |
+| **No per-domain split** | Multihop rules route by client UUID, not destination domain. One user may bind **multiple exits** (`exit_node_ids`); each country is a separate inbound identity / subscription server. |
 
 ---
 
@@ -1353,7 +1353,7 @@ If the RU→EU hop uses XHTTP instead of Vision, EU standalone config:
     "settings": {
       "clients": [{
         "id": "660e8400-e29b-41d4-a716-446655440001",
-        "email": "relay@eu.internal",
+        "email": "660e8400-e29b-41d4-a716-446655440001",
         "level": 0
       }],
       "decryption": "none"

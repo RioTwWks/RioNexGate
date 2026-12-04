@@ -132,7 +132,7 @@ Example registration:
 curl -X POST http://localhost:8888/api/client/register \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $API_KEY" \
-  -d '{"email":"user@example.com","label":"laptop"}'
+  -d '{"telegram_username":"username","label":"laptop"}'
 
 # Per-user invite (create in panel or API, then):
 curl -X POST http://localhost:8888/api/users/1/invites \
@@ -272,7 +272,7 @@ Configure in `backend/config.yaml` or via `.env` (`TELEGRAM_BOT_TOKEN`).
 |---------|-------------|
 | `/start` | List commands |
 | `/users` | List users |
-| `/add <email> [gb] [days]` | Create user |
+| `/add <username> [gb] [days]` | Create user (Telegram username) |
 | `/link <user_id>` | Connection link |
 | `/traffic <user_id>` | Used traffic |
 | `/reload` | Regenerate core config |

@@ -1,7 +1,8 @@
 export interface User {
   id: number;
   uuid: string;
-  email: string;
+  telegram_username: string;
+  telegram_id?: number | null;
   traffic_gb: number;
   used_gb: number;
   expires_at: string;

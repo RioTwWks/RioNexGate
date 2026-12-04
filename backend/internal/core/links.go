@@ -31,7 +31,7 @@ func buildVLESSLink(host string, port int, user models.User) string {
 	params.Set("encryption", "none")
 	params.Set("type", "tcp")
 	params.Set("security", "none")
-	fragment := url.PathEscape(user.Email)
+	fragment := url.PathEscape(user.TelegramUsername)
 	return fmt.Sprintf("vless://%s@%s:%d?%s#%s",
 		user.UUID, host, port, params.Encode(), fragment)
 }
@@ -59,7 +59,7 @@ func buildVLESSRealityXHTTPLink(host string, port int, user models.User, stealth
 	params.Set("path", stealth.XHTTP.Path)
 	params.Set("mode", stealth.XHTTP.Mode)
 	if remarkBase == "" {
-		remarkBase = user.Email
+		remarkBase = user.TelegramUsername
 	}
 	return fmt.Sprintf("vless://%s@%s:%d?%s#%s",
 		user.UUID, host, port, params.Encode(), profileRemark(remarkBase, "xhttp"))
@@ -76,7 +76,7 @@ func buildVLESSRealityVisionLink(host string, port int, user models.User, stealt
 	params.Set("pbk", stealth.Reality.PublicKey)
 	params.Set("sid", stealth.PrimaryShortID())
 	if remarkBase == "" {
-		remarkBase = user.Email
+		remarkBase = user.TelegramUsername
 	}
 	return fmt.Sprintf("vless://%s@%s:%d?%s#%s",
 		user.UUID, host, port, params.Encode(), profileRemark(remarkBase, "vision"))
@@ -97,7 +97,7 @@ func buildVLESSTLSLink(host string, port int, user models.User, stealth *config.
 		params.Set("alpn", strings.Join(stealth.TLS.ALPN, ","))
 	}
 	if remarkBase == "" {
-		remarkBase = user.Email
+		remarkBase = user.TelegramUsername
 	}
 	return fmt.Sprintf("vless://%s@%s:%d?%s#%s",
 		user.UUID, host, port, params.Encode(), profileRemark(remarkBase, "tls"))
@@ -106,7 +106,7 @@ func buildVLESSTLSLink(host string, port int, user models.User, stealth *config.
 func buildVMessLink(host string, port int, user models.User) string {
 	payload := map[string]string{
 		"v":    "2",
-		"ps":   user.Email,
+		"ps":   user.TelegramUsername,
 		"add":  host,
 		"port": strconv.Itoa(port),
 		"id":   user.UUID,
@@ -125,10 +125,11 @@ func buildVMessLink(host string, port int, user models.User) string {
 }
 
 // buildHysteria2Link builds a hysteria2:// URI for the UDP reserve inbound.
-// auth=userpass: username and password are both the user UUID (the email cannot
-// be used as a username — Hysteria2's koanf config parser treats "." in map keys
-// as a nesting delimiter). Salamander obfs uses the configured shared password;
-// insecure=1 because the reserve uses a self-signed certificate by default.
+// auth=userpass: username and password are both the user UUID (the telegram
+// username cannot be used as a username — Hysteria2's koanf config parser treats
+// "." in map keys as a nesting delimiter). Salamander obfs uses the configured
+// shared password; insecure=1 because the reserve uses a self-signed certificate
+// by default.
 func buildHysteria2Link(host string, user models.User, h2 *config.StealthHysteria2Config) string {
 	if h2 == nil || !h2.Enabled {
 		return ""
@@ -137,7 +138,7 @@ func buildHysteria2Link(host string, user models.User, h2 *config.StealthHysteri
 	params.Set("obfs", "salamander")
 	params.Set("obfs-password", h2.ObfsPassword)
 	params.Set("insecure", "1")
-	fragment := url.PathEscape(user.Email)
+	fragment := url.PathEscape(user.TelegramUsername)
 	return fmt.Sprintf("hysteria2://%s:%s@%s:%d?%s#%s",
 		user.UUID, user.UUID, host, h2.PortOrDefault(), params.Encode(), fragment)
 }
@@ -165,7 +166,7 @@ func buildTrojanLink(host string, port int, user models.User) string {
 	if host != "" {
 		params.Set("sni", host)
 	}
-	fragment := url.PathEscape(user.Email)
+	fragment := url.PathEscape(user.TelegramUsername)
 	return fmt.Sprintf("trojan://%s@%s:%d?%s#%s",
 		user.UUID, host, port, params.Encode(), fragment)
 }
@@ -178,13 +179,13 @@ func primaryVLESSStealthLink(host string, port int, user models.User, stealth *c
 		return buildVLESSLink(host, port, user)
 	}
 	if stealth.Vision.Enabled {
-		return buildVLESSRealityVisionLink(host, stealth.Vision.Port, user, stealth, user.Email)
+		return buildVLESSRealityVisionLink(host, stealth.Vision.Port, user, stealth, user.TelegramUsername)
 	}
 	if stealth.XHTTP.Enabled {
-		return buildVLESSRealityXHTTPLink(host, stealth.XHTTP.Port, user, stealth, user.Email)
+		return buildVLESSRealityXHTTPLink(host, stealth.XHTTP.Port, user, stealth, user.TelegramUsername)
 	}
 	if stealth.TLS.Enabled {
-		return buildVLESSTLSLink(host, stealth.TLS.Port, user, stealth, user.Email)
+		return buildVLESSTLSLink(host, stealth.TLS.Port, user, stealth, user.TelegramUsername)
 	}
 	return buildVLESSLink(host, port, user)
 }
@@ -226,7 +227,7 @@ func GetClientLink(host string, port int, user models.User, protocol string, ste
 // (hysteria2 per exit, awg once on entry) instead of duplicated per exit.
 func vlessProfiles(host string, port int, user models.User, stealth *config.StealthConfig, multihop *config.MultihopConfig, exit *models.Node, remarkBase string) []LinkProfile {
 	if remarkBase == "" {
-		remarkBase = user.Email
+		remarkBase = user.TelegramUsername
 	}
 	if stealth == nil || !stealth.IsActive() {
 		return nil
@@ -286,10 +287,10 @@ func entryReserveProfiles(host string, user models.User, stealth *config.Stealth
 }
 
 // GetClientLinkProfiles returns all available stealth profiles for a user.
-// remarkBase overrides the URI fragment prefix (e.g. country label "NL"); empty uses email.
+// remarkBase overrides the URI fragment prefix (e.g. country label "NL"); empty uses telegram username.
 func GetClientLinkProfiles(host string, port int, user models.User, stealth *config.StealthConfig, peer *models.WireGuardPeer, multihop *config.MultihopConfig, exit *models.Node, remarkBase string) []LinkProfile {
 	if remarkBase == "" {
-		remarkBase = user.Email
+		remarkBase = user.TelegramUsername
 	}
 	if stealth == nil || (!stealth.IsActive() && !stealth.AWGActive() && !stealth.Hysteria2Active()) {
 		return []LinkProfile{{Profile: "legacy-tcp", Transport: "tcp", Priority: 1, Port: port, Link: buildVLESSLink(host, port, user)}}
@@ -309,7 +310,7 @@ func GetClientLinkProfiles(host string, port int, user models.User, stealth *con
 // the entry) and the AWG reserve is attached once on the entry host.
 func GetClientLinkProfilesForExits(host string, port int, user models.User, stealth *config.StealthConfig, peer *models.WireGuardPeer, multihop *config.MultihopConfig, assignments []models.UserExitAssignment) []LinkProfile {
 	if len(assignments) == 0 {
-		return GetClientLinkProfiles(host, port, user, stealth, peer, multihop, nil, user.Email)
+		return GetClientLinkProfiles(host, port, user, stealth, peer, multihop, nil, user.TelegramUsername)
 	}
 	var all []LinkProfile
 	priority := 1
@@ -317,9 +318,8 @@ func GetClientLinkProfilesForExits(host string, port int, user models.User, stea
 	for _, a := range assignments {
 		client := user
 		client.UUID = a.UserExit.UUID
-		client.Email = a.UserExit.Email
 		label := models.ExitDisplayLabel(a.Node)
-		remark := user.Email
+		remark := user.TelegramUsername
 		if multi {
 			remark = label
 		}

@@ -17,7 +17,7 @@ func TestInviteCreateConsumeRevoke(t *testing.T) {
 	if err := database.AutoMigrate(); err != nil {
 		t.Fatal(err)
 	}
-	user, err := database.CreateUser(CreateUserInput{Email: "inv@example.com", TrafficGB: 1, ExpireDays: 7})
+	user, err := database.CreateUser(CreateUserInput{TelegramUsername: "inv@example.com", TrafficGB: 1, ExpireDays: 7})
 	if err != nil {
 		t.Fatal(err)
 	}

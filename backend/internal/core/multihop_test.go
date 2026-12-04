@@ -28,7 +28,7 @@ func TestBuildMultihopDataGeneratesOutbounds(t *testing.T) {
 		Protocol: "vless",
 		Credentials: `{"uuid":"relay-uuid","flow":"xtls-rprx-vision","security":"reality","public_key":"pk","short_id":"ab12"}`,
 	}
-	users := []models.User{{Email: "user@example.com", ExitNodeID: &exit.ID}}
+	users := []models.User{{UUID: "user-uuid", TelegramUsername: "user@example.com", ExitNodeID: &exit.ID}}
 	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
 
 	data := BuildMultihopData(multihop, users, []models.Node{exit}, func(u models.User) *models.Node {
@@ -56,7 +56,7 @@ func TestGenerateMultihopXrayConfigWithUICredentials(t *testing.T) {
 		Protocol:    "vless",
 		Credentials: `{"uuid":"relay-uuid","public_key":"pk","short_id":"ab12","sni":"www.cloudflare.com"}`,
 	}
-	users := []models.User{{UUID: "u1", Email: "user@example.com", ExitNodeID: &exit.ID}}
+	users := []models.User{{UUID: "u1", TelegramUsername: "user@example.com", ExitNodeID: &exit.ID}}
 	multihop := BuildMultihopData(
 		&config.MultihopConfig{Enabled: true, LocalRole: "entry"},
 		users,
@@ -94,7 +94,7 @@ func TestGenerateMultihopXrayConfig(t *testing.T) {
 		Protocol: "vless",
 		Credentials: `{"uuid":"relay-uuid","flow":"xtls-rprx-vision","security":"reality","public_key":"pk","short_id":"ab12"}`,
 	}
-	users := []models.User{{UUID: "u1", Email: "user@example.com"}}
+	users := []models.User{{UUID: "u1", TelegramUsername: "user@example.com"}}
 	multihop := BuildMultihopData(
 		&config.MultihopConfig{Enabled: true, LocalRole: "entry"},
 		users,
@@ -140,7 +140,7 @@ func TestMultihopStealthIncludesUsersInAllInbounds(t *testing.T) {
 		Credentials: `{"uuid":"relay-uuid","flow":"xtls-rprx-vision","security":"reality","public_key":"pk","short_id":"ab12"}`,
 	}
 	userUUID := "e8e5b480-f5c8-4b76-b308-410a338d2c2c"
-	users := []models.User{{UUID: userUUID, Email: "test@test.test", ExitNodeID: &exit.ID}}
+	users := []models.User{{UUID: userUUID, TelegramUsername: "test@test.test", ExitNodeID: &exit.ID}}
 	stealth := &config.StealthConfig{
 		Enabled: true,
 		Reality: config.StealthRealityConfig{
@@ -200,7 +200,7 @@ func TestMultihopStealthIncludesUsersInAllInbounds(t *testing.T) {
 func TestBuildSubscriptionUsesEntryNode(t *testing.T) {
 	user := models.User{
 		UUID:  "550e8400-e29b-41d4-a716-446655440000",
-		Email: "test@example.com",
+		TelegramUsername: "test@example.com",
 	}
 	entry := &models.Node{Address: "entry.ru.example", Port: 443}
 	links := BuildSubscriptionLinks("panel.local", 8080, user, nil, entry, nil, nil, nil, "xray")
@@ -218,7 +218,7 @@ func TestBuildSubscriptionUsesEntryNode(t *testing.T) {
 func TestBuildClientConfigUsesEntryNode(t *testing.T) {
 	user := models.User{
 		UUID:  "550e8400-e29b-41d4-a716-446655440000",
-		Email: "test@example.com",
+		TelegramUsername: "test@example.com",
 	}
 	entry := &models.Node{Address: "entry.ru.example", Port: 443}
 	cfg, err := BuildClientConfig("panel.local", 8080, user, 10808, nil, entry, nil, nil, nil, "xray")
@@ -246,7 +246,7 @@ func TestMultihopChainActive(t *testing.T) {
 }
 
 func TestGetClientLinkProfilesOmitsXHTTPForMultihop(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "test@test.test"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "test@test.test"}
 	stealth := testStealthConfig()
 	exit := &models.Node{Role: models.NodeRoleExit, Active: true}
 	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
@@ -266,12 +266,12 @@ func TestGetClientLinkProfilesOmitsXHTTPForMultihop(t *testing.T) {
 }
 
 func TestBuildSubscriptionOmitsXHTTPForMultihop(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "test@test.test"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "test@test.test"}
 	stealth := testStealthConfig()
 	exit := models.Node{Role: models.NodeRoleExit, Active: true}
 	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
 	exits := []models.UserExitAssignment{{
-		UserExit: models.UserExit{UUID: user.UUID, Email: user.Email},
+		UserExit: models.UserExit{UUID: user.UUID},
 		Node:     exit,
 	}}
 
@@ -285,12 +285,12 @@ func TestBuildSubscriptionOmitsXHTTPForMultihop(t *testing.T) {
 }
 
 func TestBuildClientConfigOmitsXHTTPProfilesForMultihop(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "test@test.test"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "test@test.test"}
 	stealth := testStealthConfig()
 	exit := models.Node{Role: models.NodeRoleExit, Active: true}
 	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
 	exits := []models.UserExitAssignment{{
-		UserExit: models.UserExit{UUID: user.UUID, Email: user.Email},
+		UserExit: models.UserExit{UUID: user.UUID},
 		Node:     exit,
 	}}
 
@@ -307,14 +307,14 @@ func TestBuildClientConfigOmitsXHTTPProfilesForMultihop(t *testing.T) {
 }
 
 func TestGetClientLinkProfilesForExitsMultiCountry(t *testing.T) {
-	user := models.User{ID: 1, UUID: "uuid-primary", Email: "user@example.com"}
+	user := models.User{ID: 1, UUID: "uuid-primary", TelegramUsername: "user@example.com"}
 	stealth := testStealthConfig()
 	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
 	nl := models.Node{ID: 10, Name: "NL-AMS", Region: "NL", Role: models.NodeRoleExit, Active: true}
 	de := models.Node{ID: 11, Name: "DE-FRA", Region: "DE", Role: models.NodeRoleExit, Active: true}
 	assignments := []models.UserExitAssignment{
-		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary", Email: "user@example.com", Priority: 100}, Node: nl},
-		{UserExit: models.UserExit{UserID: 1, NodeID: 11, UUID: "uuid-de", Email: "user@example.com/de", Priority: 200}, Node: de},
+		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary", Priority: 100}, Node: nl},
+		{UserExit: models.UserExit{UserID: 1, NodeID: 11, UUID: "uuid-de", Priority: 200}, Node: de},
 	}
 
 	profiles := GetClientLinkProfilesForExits("entry.ru.example", 443, user, stealth, nil, multihop, assignments)
@@ -344,10 +344,10 @@ func TestGetClientLinkProfilesForExitsMultiCountry(t *testing.T) {
 }
 
 func TestExpandInboundUsersMultiExit(t *testing.T) {
-	users := []models.User{{ID: 1, UUID: "u1", Email: "a@b.c"}}
+	users := []models.User{{ID: 1, UUID: "u1", TelegramUsername: "a@b.c"}}
 	assignments := []models.UserExitAssignment{
-		{UserExit: models.UserExit{UserID: 1, UUID: "u1", Email: "a@b.c"}},
-		{UserExit: models.UserExit{UserID: 1, UUID: "u2", Email: "a@b.c/de"}},
+		{UserExit: models.UserExit{UserID: 1, UUID: "u1"}},
+		{UserExit: models.UserExit{UserID: 1, UUID: "u2"}},
 	}
 	expanded := ExpandInboundUsers(users, assignments)
 	if len(expanded) != 2 {
@@ -370,9 +370,9 @@ func TestBuildMultihopDataFromAssignmentsRoutesPerExit(t *testing.T) {
 	data := BuildMultihopDataFromAssignments(
 		&config.MultihopConfig{Enabled: true, LocalRole: "entry"},
 		[]models.UserExitAssignment{
-			{UserExit: models.UserExit{Email: "u@x/nl", NodeID: 10}, Node: nl},
-			{UserExit: models.UserExit{Email: "u@x/de", NodeID: 11}, Node: de},
-			{UserExit: models.UserExit{Email: "v@x", NodeID: 10}, Node: nl},
+			{UserExit: models.UserExit{UUID: "uuid-nl", NodeID: 10}, Node: nl},
+			{UserExit: models.UserExit{UUID: "uuid-de", NodeID: 11}, Node: de},
+			{UserExit: models.UserExit{UUID: "uuid-nl2", NodeID: 10}, Node: nl},
 		},
 	)
 	if !data.Enabled || len(data.Outbounds) != 2 {

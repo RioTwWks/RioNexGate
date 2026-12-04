@@ -43,7 +43,7 @@ export function Users() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return users;
-    return users.filter((u) => u.email.toLowerCase().includes(q));
+    return users.filter((u) => u.telegram_username.toLowerCase().includes(q));
   }, [users, query]);
 
   const now = Date.now();
@@ -65,7 +65,7 @@ export function Users() {
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
         <input
           className="input sm:max-w-xs"
-          placeholder="Filter by email…"
+          placeholder="Filter by username…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -95,7 +95,7 @@ export function Users() {
                   <tr key={u.id} className={expired ? 'opacity-80' : undefined}>
                     <td>
                       <Link to={`/users/${u.id}`} className="font-medium text-slate-100 hover:text-sky-300">
-                        {u.email}
+                        {u.telegram_username}
                       </Link>
                     </td>
                     <td>
@@ -136,7 +136,7 @@ export function Users() {
                       description={
                         users.length === 0
                           ? 'Create a user to issue subscription and client links.'
-                          : 'Try a different email filter.'
+                          : 'Try a different username filter.'
                       }
                     />
                   </td>
@@ -154,7 +154,8 @@ export function Users() {
             onCancel={() => setShowAdd(false)}
             onSubmit={async (data) => {
               await api.post('/users', {
-                email: data.email,
+                telegram_username: data.telegram_username,
+                telegram_id: data.telegram_id,
                 traffic_gb: data.traffic_gb,
                 expire_days: data.expire_days,
               });

@@ -33,7 +33,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
           {
             "id": "{{$u.UUID}}",
-            "email": {{jsonString $u.Email}},
+            "email": {{jsonString $u.UUID}},
             "level": 0
           }
 {{- end}}
@@ -73,7 +73,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
           {
             "id": "{{$u.UUID}}",
-            "email": {{jsonString $u.Email}},
+            "email": {{jsonString $u.UUID}},
             "flow": "xtls-rprx-vision",
             "level": 0
           }
@@ -110,7 +110,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
           {
             "id": "{{$u.UUID}}",
-            "email": {{jsonString $u.Email}},
+            "email": {{jsonString $u.UUID}},
             "level": 0
           }
 {{- end}}
@@ -149,7 +149,7 @@
 {{- range $i, $u := .Users}}{{if $i}},{{end}}
           {
             "id": "{{$u.UUID}}",
-            "email": {{jsonString $u.Email}},
+            "email": {{jsonString $u.UUID}},
             "level": 0
           }
 {{- end}}
@@ -217,7 +217,7 @@
 {{- range $i, $rule := .Multihop.Routings}}{{if $i}},{{end}}
       {
         "type": "field",
-        "user": [{{range $j, $email := $rule.UserEmails}}{{if $j}}, {{end}}{{jsonString $email}}{{end}}],
+        "user": [{{range $j, $uuid := $rule.UserUUIDs}}{{if $j}}, {{end}}{{jsonString $uuid}}{{end}}],
         "outboundTag": "{{$rule.OutboundTag}}-chain"
       }
 {{- end}}

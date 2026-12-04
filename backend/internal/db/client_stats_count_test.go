@@ -15,7 +15,7 @@ func TestCountActiveDevicesIncludesStatsReports(t *testing.T) {
 	if err := d.AutoMigrate(); err != nil {
 		t.Fatal(err)
 	}
-	user, err := d.CreateUser(CreateUserInput{Email: "d@example.com", TrafficGB: 1, ExpireDays: 1})
+	user, err := d.CreateUser(CreateUserInput{TelegramUsername: "d@example.com", TrafficGB: 1, ExpireDays: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

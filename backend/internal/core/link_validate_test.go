@@ -8,7 +8,7 @@ import (
 )
 
 func TestValidateClientLinkVLESS(t *testing.T) {
-	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@example.com"}
+	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@example.com"}
 	link := GetClientLink("example.com", 443, user, "vless", nil)
 	if err := ValidateClientLink(link); err != nil {
 		t.Fatalf("valid vless link rejected: %v", err)
@@ -16,7 +16,7 @@ func TestValidateClientLinkVLESS(t *testing.T) {
 }
 
 func TestValidateClientLinkVMess(t *testing.T) {
-	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@example.com"}
+	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@example.com"}
 	link := GetClientLink("example.com", 443, user, "vmess", nil)
 	if err := ValidateClientLink(link); err != nil {
 		t.Fatalf("valid vmess link rejected: %v", err)
@@ -24,7 +24,7 @@ func TestValidateClientLinkVMess(t *testing.T) {
 }
 
 func TestValidateClientLinkTrojan(t *testing.T) {
-	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@example.com"}
+	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@example.com"}
 	link := GetClientLink("example.com", 443, user, "trojan", nil)
 	if err := ValidateClientLink(link); err != nil {
 		t.Fatalf("valid trojan link rejected: %v", err)
@@ -32,7 +32,7 @@ func TestValidateClientLinkTrojan(t *testing.T) {
 }
 
 func TestValidateStealthProfileLinks(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	profiles := GetClientLinkProfiles("host.example", 443, user, testStealthConfig(), nil, nil, nil, "")
 	for _, p := range profiles {
 		if err := ValidateClientLink(p.Link); err != nil {

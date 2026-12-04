@@ -11,7 +11,8 @@ import (
 )
 
 type AWGPeerEntry struct {
-	UserID uint; Email, PublicKey, PresharedKey, ClientIP string
+	UserID                            uint
+	PublicKey, PresharedKey, ClientIP string
 }
 type awgTemplateData struct {
 	ServerPrivateKey, ServerAddress string
@@ -27,7 +28,7 @@ func BuildAWGServerConfig(awg *config.StealthAWGConfig, users []models.User, pee
 	entries := []AWGPeerEntry{}
 	for _, u := range users {
 		p, ok := m[u.ID]; if !ok { continue }
-		entries = append(entries, AWGPeerEntry{u.ID, u.Email, p.PublicKey, p.PresharedKey, strings.TrimSuffix(p.ClientIP, "/32")})
+		entries = append(entries, AWGPeerEntry{u.ID, p.PublicKey, p.PresharedKey, strings.TrimSuffix(p.ClientIP, "/32")})
 	}
 	data := awgTemplateData{awg.PrivateKey, awg.ServerAddressOrDefault(), awg.PortOrDefault(), awg.Jc, awg.Jmin, awg.Jmax, awg.S1, awg.S2, awg.H1, awg.H2, awg.H3, awg.H4, entries}
 	content, err := templateFS.ReadFile("templates/awg0.conf.tmpl"); if err != nil { return nil, err }

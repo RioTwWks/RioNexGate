@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"rionexgate/internal/models"
@@ -30,6 +31,9 @@ func Open(path string) (*DB, error) {
 }
 
 func (d *DB) AutoMigrate() error {
+	if err := d.migrateLegacyEmailColumns(); err != nil {
+		return err
+	}
 	if err := d.DB.AutoMigrate(
 		&models.User{},
 		&models.Traffic{},
@@ -46,6 +50,24 @@ func (d *DB) AutoMigrate() error {
 		return err
 	}
 	return d.BackfillUserExits()
+}
+
+// migrateLegacyEmailColumns renames the legacy users.email column to
+// telegram_username (preserving data) and drops the obsolete user_exits.email
+// routing column. The Xray client routing key now lives in the per-exit UUID.
+func (d *DB) migrateLegacyEmailColumns() error {
+	m := d.Migrator()
+	if m.HasTable(&models.User{}) && m.HasColumn(&models.User{}, "email") && !m.HasColumn(&models.User{}, "telegram_username") {
+		if err := m.RenameColumn(&models.User{}, "email", "telegram_username"); err != nil {
+			return err
+		}
+	}
+	if m.HasTable(&models.UserExit{}) && m.HasColumn(&models.UserExit{}, "email") {
+		if err := m.DropColumn(&models.UserExit{}, "email"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (d *DB) SeedDefaultNode() error {
@@ -90,25 +112,28 @@ func (d *DB) GetUserByUUID(uuidStr string) (*models.User, error) {
 }
 
 type CreateUserInput struct {
-	Email      string
-	TrafficGB  int64
-	ExpireDays int
+	TelegramUsername string
+	TelegramID       *int64
+	TrafficGB        int64
+	ExpireDays       int
 }
 
 func (d *DB) CreateUser(in CreateUserInput) (*models.User, error) {
-	if in.Email == "" {
-		return nil, errors.New("email is required")
+	username := strings.TrimSpace(strings.TrimPrefix(in.TelegramUsername, "@"))
+	if username == "" {
+		return nil, errors.New("telegram username is required")
 	}
 	expires := time.Now().AddDate(0, 0, in.ExpireDays)
 	if in.ExpireDays <= 0 {
 		expires = time.Now().AddDate(0, 0, 30)
 	}
 	user := &models.User{
-		UUID:      uuid.New().String(),
-		Email:     in.Email,
-		TrafficGB: in.TrafficGB,
-		ExpiresAt: expires,
-		Active:    true,
+		UUID:             uuid.New().String(),
+		TelegramUsername: username,
+		TelegramID:       in.TelegramID,
+		TrafficGB:        in.TrafficGB,
+		ExpiresAt:        expires,
+		Active:           true,
 	}
 	subToken, err := generateToken(32)
 	if err != nil {
@@ -122,13 +147,14 @@ func (d *DB) CreateUser(in CreateUserInput) (*models.User, error) {
 }
 
 type UpdateUserInput struct {
-	Email       *string
-	TrafficGB   *int64
-	ExpiresAt   *time.Time
-	Active      *bool
-	EntryNodeID *uint
-	ExitNodeID  *uint
-	ClearChain  bool
+	TelegramUsername *string
+	TelegramID       *int64
+	TrafficGB        *int64
+	ExpiresAt        *time.Time
+	Active           *bool
+	EntryNodeID      *uint
+	ExitNodeID       *uint
+	ClearChain       bool
 }
 
 func (d *DB) UpdateUser(id uint, in UpdateUserInput) (*models.User, error) {
@@ -137,8 +163,15 @@ func (d *DB) UpdateUser(id uint, in UpdateUserInput) (*models.User, error) {
 		return nil, err
 	}
 	updates := map[string]interface{}{}
-	if in.Email != nil {
-		updates["email"] = *in.Email
+	if in.TelegramUsername != nil {
+		username := strings.TrimSpace(strings.TrimPrefix(*in.TelegramUsername, "@"))
+		if username == "" {
+			return nil, errors.New("telegram username is required")
+		}
+		updates["telegram_username"] = username
+	}
+	if in.TelegramID != nil {
+		updates["telegram_id"] = *in.TelegramID
 	}
 	if in.TrafficGB != nil {
 		updates["traffic_gb"] = *in.TrafficGB

@@ -42,7 +42,7 @@ func TestClientRegisterAuthInviteHeader(t *testing.T) {
 	if err := database.AutoMigrate(); err != nil {
 		t.Fatal(err)
 	}
-	user, err := database.CreateUser(db.CreateUserInput{Email: "a@example.com", TrafficGB: 1, ExpireDays: 7})
+	user, err := database.CreateUser(db.CreateUserInput{TelegramUsername: "a@example.com", TrafficGB: 1, ExpireDays: 7})
 	if err != nil {
 		t.Fatal(err)
 	}

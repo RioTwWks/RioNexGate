@@ -16,15 +16,15 @@ func TestCountActiveClientsIncludesTrafficAndDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	trafficUser, err := d.CreateUser(CreateUserInput{Email: "traffic@example.com", TrafficGB: 1, ExpireDays: 1})
+	trafficUser, err := d.CreateUser(CreateUserInput{TelegramUsername: "traffic@example.com", TrafficGB: 1, ExpireDays: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	deviceUser, err := d.CreateUser(CreateUserInput{Email: "device@example.com", TrafficGB: 1, ExpireDays: 1})
+	deviceUser, err := d.CreateUser(CreateUserInput{TelegramUsername: "device@example.com", TrafficGB: 1, ExpireDays: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	idleUser, err := d.CreateUser(CreateUserInput{Email: "idle@example.com", TrafficGB: 1, ExpireDays: 1})
+	idleUser, err := d.CreateUser(CreateUserInput{TelegramUsername: "idle@example.com", TrafficGB: 1, ExpireDays: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

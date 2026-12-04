@@ -11,7 +11,7 @@ enabled = true
 
 [[protocol.vless.users]]
 id = "{{.UUID}}"
-email = {{jsonString .Email}}
+email = {{jsonString .UUID}}
 {{- end}}
 {{- if .UseReality}}
 

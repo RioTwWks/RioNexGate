@@ -241,7 +241,7 @@ paths:
         - `X-Registration-Secret` (when `server.registration_secret` is set)
         - per-user invite via `X-Invite-Token` or body `invite_token`
         Unauthenticated registration is disabled unless `server.allow_open_register: true`.
-        With an invite, `user_id`/`email` are optional (taken from the invite).
+        With an invite, `user_id`/`telegram_username` are optional (taken from the invite).
       security:
         - ApiKeyAuth: []
         - RegistrationSecretAuth: []
@@ -629,9 +629,14 @@ components:
         uuid:
           type: string
           format: uuid
-        email:
+        telegram_username:
           type: string
-          format: email
+          description: Telegram username (unique account identifier)
+        telegram_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Optional numeric Telegram user id
         traffic_gb:
           type: integer
           format: int64
@@ -660,11 +665,14 @@ components:
           format: date-time
     CreateUserRequest:
       type: object
-      required: [email]
+      required: [telegram_username]
       properties:
-        email:
+        telegram_username:
           type: string
-          format: email
+        telegram_id:
+          type: integer
+          format: int64
+          nullable: true
         traffic_gb:
           type: integer
           format: int64
@@ -673,8 +681,12 @@ components:
     UpdateUserRequest:
       type: object
       properties:
-        email:
+        telegram_username:
           type: string
+        telegram_id:
+          type: integer
+          format: int64
+          nullable: true
         traffic_gb:
           type: integer
         expire_days:
@@ -816,7 +828,7 @@ components:
       properties:
         user_id:
           type: integer
-        email:
+        telegram_username:
           type: string
         label:
           type: string

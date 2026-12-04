@@ -57,7 +57,7 @@ func TestStealthConfigIsActive(t *testing.T) {
 
 func TestGenerateStealthXrayConfig(t *testing.T) {
 	users := []models.User{
-		{UUID: "uuid-1", Email: "a@example.com"},
+		{UUID: "uuid-1", TelegramUsername: "a@example.com"},
 	}
 	stealth := testStealthConfig()
 	data, err := generateXrayConfig(443, "127.0.0.1:10085", "", users, stealth, MultihopData{})
@@ -95,9 +95,9 @@ func TestGenerateStealthXrayConfig(t *testing.T) {
 }
 
 func TestBuildVLESSRealityXHTTPLink(t *testing.T) {
-	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@example.com"}
+	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@example.com"}
 	stealth := testStealthConfig()
-	link := buildVLESSRealityXHTTPLink("proxy.example.com", 443, user, stealth, user.Email)
+	link := buildVLESSRealityXHTTPLink("proxy.example.com", 443, user, stealth, user.TelegramUsername)
 
 	u, err := url.Parse(link)
 	if err != nil {
@@ -126,9 +126,9 @@ func TestBuildVLESSRealityXHTTPLink(t *testing.T) {
 }
 
 func TestBuildVLESSRealityVisionLink(t *testing.T) {
-	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@example.com"}
+	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@example.com"}
 	stealth := testStealthConfig()
-	link := buildVLESSRealityVisionLink("proxy.example.com", 8443, user, stealth, user.Email)
+	link := buildVLESSRealityVisionLink("proxy.example.com", 8443, user, stealth, user.TelegramUsername)
 
 	u, err := url.Parse(link)
 	if err != nil {
@@ -147,7 +147,7 @@ func TestBuildVLESSRealityVisionLink(t *testing.T) {
 }
 
 func TestBuildVLESSTLSLink(t *testing.T) {
-	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@example.com"}
+	user := models.User{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@example.com"}
 	stealth := testStealthConfig()
 	stealth.TLS = config.StealthTLSConfig{
 		Enabled: true,
@@ -155,7 +155,7 @@ func TestBuildVLESSTLSLink(t *testing.T) {
 		SNI:     "tls.example.com",
 		ALPN:    []string{"h2", "http/1.1"},
 	}
-	link := buildVLESSTLSLink("proxy.example.com", 2053, user, stealth, user.Email)
+	link := buildVLESSTLSLink("proxy.example.com", 2053, user, stealth, user.TelegramUsername)
 
 	u, err := url.Parse(link)
 	if err != nil {
@@ -174,7 +174,7 @@ func TestBuildVLESSTLSLink(t *testing.T) {
 }
 
 func TestGetClientLinkProfiles(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	stealth := testStealthConfig()
 	profiles := GetClientLinkProfiles("host.example", 443, user, stealth, nil, nil, nil, "")
 	if len(profiles) != 2 {
@@ -189,7 +189,7 @@ func TestGetClientLinkProfiles(t *testing.T) {
 }
 
 func TestGenerateStealthXrayConfigNoFragmentationOnReality(t *testing.T) {
-	users := []models.User{{UUID: "uuid-1", Email: "a@example.com"}}
+	users := []models.User{{UUID: "uuid-1", TelegramUsername: "a@example.com"}}
 	stealth := testStealthConfig()
 	stealth.Fragmentation = config.StealthFragmentationConfig{Enabled: true, Strategy: "serverhello"}
 	data, err := generateXrayConfig(443, "127.0.0.1:10085", "", users, stealth, MultihopData{})
@@ -198,7 +198,7 @@ func TestGenerateStealthXrayConfigNoFragmentationOnReality(t *testing.T) {
 }
 
 func TestGenerateStealthXrayConfigFragmentationOnTLS(t *testing.T) {
-	users := []models.User{{UUID: "uuid-1", Email: "a@example.com"}}
+	users := []models.User{{UUID: "uuid-1", TelegramUsername: "a@example.com"}}
 	stealth := testStealthConfig()
 	stealth.TLS = config.StealthTLSConfig{Enabled: true, Port: 2053, SNI: "tls.example.com", Tag: "vless-tls"}
 	stealth.Fragmentation = config.StealthFragmentationConfig{Enabled: true, Strategy: "serverhello", Length: "60-120"}
@@ -209,7 +209,7 @@ func TestGenerateStealthXrayConfigFragmentationOnTLS(t *testing.T) {
 
 
 func TestBuildSubscriptionStealthOmitsLegacyProtocols(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	links := BuildSubscriptionLinks("host.example", 443, user, testStealthConfig(), nil, nil, nil, nil, "xray")
 	joined := strings.Join(links, "\n")
 	if strings.Contains(joined, "vmess://") || strings.Contains(joined, "trojan://") {
@@ -221,13 +221,13 @@ func TestBuildSubscriptionStealthOmitsLegacyProtocols(t *testing.T) {
 	if !strings.Contains(joined, "type=xhttp") {
 		t.Fatalf("expected xhttp profile in subscription: %s", joined)
 	}
-	if links[0] != buildVLESSRealityVisionLink("host.example", 8443, user, testStealthConfig(), user.Email) {
+	if links[0] != buildVLESSRealityVisionLink("host.example", 8443, user, testStealthConfig(), user.TelegramUsername) {
 		t.Fatalf("vision profile must be first in subscription")
 	}
 }
 
 func TestGetClientLinkPrefersVisionOverXHTTP(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	stealth := testStealthConfig()
 	link := GetClientLink("host.example", 443, user, "vless", stealth)
 	if !strings.Contains(link, "type=tcp") || !strings.Contains(link, "xtls-rprx-vision") {
@@ -236,7 +236,7 @@ func TestGetClientLinkPrefersVisionOverXHTTP(t *testing.T) {
 }
 
 func TestEncodeSubscription(t *testing.T) {
-	user := models.User{UUID: "uuid-1", Email: "user@test.com"}
+	user := models.User{UUID: "uuid-1", TelegramUsername: "user@test.com"}
 	profiles := GetClientLinkProfiles("host.example", 443, user, testStealthConfig(), nil, nil, nil, "")
 	encoded := EncodeSubscription(profiles)
 	if encoded == "" {
@@ -260,7 +260,7 @@ func TestXrayConfigValidate(t *testing.T) {
 		t.Skip("xray binary not in PATH")
 	}
 
-	users := []models.User{{UUID: "550e8400-e29b-41d4-a716-446655440000", Email: "test@example.com"}}
+	users := []models.User{{UUID: "550e8400-e29b-41d4-a716-446655440000", TelegramUsername: "test@example.com"}}
 	data, err := generateXrayConfig(443, "127.0.0.1:10085", "", users, testStealthConfig(), MultihopData{})
 	if err != nil {
 		t.Fatal(err)

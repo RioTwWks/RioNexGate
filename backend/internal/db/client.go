@@ -66,9 +66,9 @@ func (d *DB) GetUserBySubscriptionToken(token string) (*models.User, error) {
 	return &user, nil
 }
 
-func (d *DB) GetUserByEmail(email string) (*models.User, error) {
+func (d *DB) GetUserByTelegramUsername(username string) (*models.User, error) {
 	var user models.User
-	err := d.Where("email = ?", email).First(&user).Error
+	err := d.Where("telegram_username = ?", username).First(&user).Error
 	if err != nil {
 		return nil, err
 	}

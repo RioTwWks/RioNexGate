@@ -72,7 +72,7 @@ sequenceDiagram
 
   Client->>RU: VLESS handshake (Reality/XHTTP/Vision)
   Note over Client,RU: DPI видит только клиент ↔ RU
-  RU->>RU: Routing rule matches user email
+  RU->>RU: Routing rule matches user UUID
   RU->>EU: VLESS outbound (relay UUID + hop transport)
   EU->>Web: TCP/TLS to destination
   Web-->>EU: Response
@@ -112,7 +112,7 @@ ASCII-эквивалент:
 
 1. **VLESS outbound** на `address:port` exit с credentials из записи узла (тег: `exit-<name>`).
 2. **freedom outbound** с `proxySettings`, цепляющимся к VLESS outbound (тег: `exit-<name>-chain`).
-3. **Правило routing**, сопоставляющее email пользователей с тегом chained outbound (`exit-<name>-chain`).
+3. **Правило routing**, сопоставляющее UUID пользователей с тегом chained outbound (`exit-<name>-chain`).
 
 См. [`backend/internal/core/templates/xray.json.tmpl`](../backend/internal/core/templates/xray.json.tmpl) и [`multihop.go`](../backend/internal/core/multihop.go).
 
@@ -433,7 +433,7 @@ make dev-cores
 
 1. Откройте `http://eu.example.com:8888` (ограничьте файрволом).
 2. **Users** → **Add user**.
-3. Email: `relay@eu.internal` (любой уникальный email).
+3. Telegram username: `relay` (любое уникальное имя).
 4. Скопируйте **UUID** пользователя со страницы деталей — он станет `credentials.uuid` на RU.
 
 **B1.6** Запишите параметры EU hop для exit-узла на RU:
@@ -468,7 +468,7 @@ make dev-cores
         "clients": [
           {
             "id": "550e8400-e29b-41d4-a716-446655440000",
-            "email": "relay@eu.internal",
+            "email": "550e8400-e29b-41d4-a716-446655440000",
             "flow": "xtls-rprx-vision",
             "level": 0
           }
@@ -687,7 +687,7 @@ EU inbound должен открывать XHTTP с тем же `path` и `mode`
 1. `BuildMultihopData` выполняется только если `multihop.IsEntryNode()` и в БД есть хотя бы один exit-узел.
 2. Для каждого **активного пользователя** с разрешённым exit (`ResolveUserExitNode`) создаётся outbound, привязанный к ID exit-узла.
 3. Тег outbound = `exit-<name>` через `Node.OutboundTag()`.
-4. Email пользователей с одним exit группируются в одно правило routing на `exit-<name>-chain`.
+4. UUID пользователей с одним exit группируются в одно правило routing на `exit-<name>-chain`.
 
 ### Фрагмент шаблона — VLESS outbound на exit
 
@@ -866,7 +866,7 @@ curl -s -X PUT http://localhost:8888/api/users/1/chain \
 }
 ```
 
-В подписке появятся Vision-профили с метками стран (`#NL-vision`, `#DE-vision`) и отдельным UUID/email на каждый exit — entry маршрутизирует страны независимо.
+В подписке появятся Vision-профили с метками стран (`#NL-vision`, `#DE-vision`) и отдельным UUID на каждый exit — entry маршрутизирует страны независимо.
 
 ### API — авто-режим (сброс явных привязок)
 
@@ -1139,7 +1139,7 @@ docker compose logs -f xray-core
 ### 7. Состояние цепочки через API
 
 ```bash
-curl -s -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users/1 | jq '{email, entry_node_id, exit_node_id}'
+curl -s -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users/1 | jq '{telegram_username, telegram_id, entry_node_id, exit_node_id}'
 ```
 
 ---
@@ -1204,7 +1204,7 @@ curl -s -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users/1 | jq '{email,
 - [ ] Пользователи: `entry_node_id` назначен или `public_host` верен
 - [ ] `xray run -test` проходит на entry
 - [ ] Конфиг содержит `exit-<name>` и `exit-<name>-chain`
-- [ ] Правила routing сопоставляют email пользователей с тегом `-chain`
+- [ ] Правила routing сопоставляют UUID пользователей с тегом `-chain`
 - [ ] Подписка показывает только entry host
 - [ ] Тест egress IP показывает EU
 - [ ] API key панели сменён с дефолтного
@@ -1267,7 +1267,7 @@ curl -s -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users/1 | jq '{email,
 | **TCP-only health** | `/api/nodes/{id}/health` не проверяет VLESS, UUID или Reality handshake. |
 | **UI credentials fields** | Форма узла показывает только UUID, public key, short ID. Полный JSON (flow, network, path) — через API. |
 | **Stats on sing-box** | Сбор статистики трафика только для Xray (`fetchUserStats`). |
-| **Нет split по доменам** | Multihop маршрутизирует по email клиента, не по destination. Одному пользователю можно привязать **несколько exit** (`exit_node_ids`); каждая страна — отдельный inbound / сервер в подписке. |
+| **Нет split по доменам** | Multihop маршрутизирует по UUID клиента, не по destination. Одному пользователю можно привязать **несколько exit** (`exit_node_ids`); каждая страна — отдельный inbound / сервер в подписке. |
 
 ---
 
@@ -1349,7 +1349,7 @@ curl -s -X PUT http://localhost:8888/api/users/3/chain \
     "settings": {
       "clients": [{
         "id": "660e8400-e29b-41d4-a716-446655440001",
-        "email": "relay@eu.internal",
+        "email": "660e8400-e29b-41d4-a716-446655440001",
         "level": 0
       }],
       "decryption": "none"

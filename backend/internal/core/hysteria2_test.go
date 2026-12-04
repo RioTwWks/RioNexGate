@@ -19,7 +19,7 @@ func testHysteria2Config() config.StealthHysteria2Config {
 
 func TestBuildHysteria2ServerConfig(t *testing.T) {
 	h2 := testHysteria2Config()
-	out, err := BuildHysteria2ServerConfig(&h2, []models.User{{Email: "a@b.c", UUID: "uuid-1"}})
+	out, err := BuildHysteria2ServerConfig(&h2, []models.User{{TelegramUsername: "a@b.c", UUID: "uuid-1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestBuildHysteria2ServerConfigRequiresObfs(t *testing.T) {
 
 func TestBuildHysteria2Link(t *testing.T) {
 	h2 := testHysteria2Config()
-	link := buildHysteria2Link("h.example", models.User{Email: "a@b.c", UUID: "uuid-1"}, &h2)
+	link := buildHysteria2Link("h.example", models.User{TelegramUsername: "a@b.c", UUID: "uuid-1"}, &h2)
 	for _, want := range []string{"hysteria2://", "uuid-1:uuid-1@h.example:443", "obfs=salamander", "obfs-password=obfs-pass", "insecure=1"} {
 		if !strings.Contains(link, want) {
 			t.Fatalf("link %q missing %q", link, want)
@@ -52,7 +52,7 @@ func TestBuildHysteria2Link(t *testing.T) {
 func TestGetClientLinkProfilesWithHysteria2(t *testing.T) {
 	s := testStealthConfig()
 	s.Hysteria2 = testHysteria2Config()
-	p := GetClientLinkProfiles("h", 443, models.User{Email: "u", UUID: "uuid-1"}, s, nil, nil, nil, "")
+	p := GetClientLinkProfiles("h", 443, models.User{TelegramUsername: "u", UUID: "uuid-1"}, s, nil, nil, nil, "")
 	found := false
 	for _, pr := range p {
 		if pr.Transport == "hysteria2" {
@@ -70,7 +70,7 @@ func TestGetClientLinkProfilesWithHysteria2(t *testing.T) {
 func TestBuildSubscriptionWithHysteria2(t *testing.T) {
 	s := testStealthConfig()
 	s.Hysteria2 = testHysteria2Config()
-	for _, l := range BuildSubscriptionLinks("h", 443, models.User{Email: "u", UUID: "uuid-1"}, s, nil, nil, nil, nil, "xray") {
+	for _, l := range BuildSubscriptionLinks("h", 443, models.User{TelegramUsername: "u", UUID: "uuid-1"}, s, nil, nil, nil, nil, "xray") {
 		if strings.HasPrefix(l, "hysteria2://") {
 			return
 		}
@@ -81,7 +81,7 @@ func TestBuildSubscriptionWithHysteria2(t *testing.T) {
 func TestGetClientLinkHysteria2Proto(t *testing.T) {
 	s := testStealthConfig()
 	s.Hysteria2 = testHysteria2Config()
-	link := GetClientLink("h", 443, models.User{Email: "u", UUID: "uuid-1"}, "hysteria2", s)
+	link := GetClientLink("h", 443, models.User{TelegramUsername: "u", UUID: "uuid-1"}, "hysteria2", s)
 	if !strings.HasPrefix(link, "hysteria2://") {
 		t.Fatalf("expected hysteria2 link, got %q", link)
 	}
@@ -138,7 +138,7 @@ func TestHysteria2ConfigValidate(t *testing.T) {
 
 	h2 := testHysteria2Config()
 	h2.Port = 18443 // unprivileged port — the test validates config parsing, not privileged bind
-	users := []models.User{{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", Email: "test@example.com"}}
+	users := []models.User{{UUID: "b831381d-6324-4d53-ad4f-8cda48b30811", TelegramUsername: "test@example.com"}}
 	data, err := BuildHysteria2ServerConfig(&h2, users)
 	if err != nil {
 		t.Fatal(err)
