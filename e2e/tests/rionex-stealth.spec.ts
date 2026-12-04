@@ -5,13 +5,13 @@ const backendPort = process.env.E2E_BACKEND_PORT || '18080';
 const backendBase = `http://127.0.0.1:${backendPort}/api`;
 
 async function createTestUser(request: APIRequestContext) {
-  const email = `e2e-${Date.now()}@example.com`;
+  const telegramUsername = `e2e-${Date.now()}`;
   const res = await request.post(`${backendBase}/users`, {
     headers: { 'X-API-Key': API_KEY, 'Content-Type': 'application/json' },
-    data: { email, traffic_gb: 5, expire_days: 14 },
+    data: { telegram_username: telegramUsername, traffic_gb: 5, expire_days: 14 },
   });
   expect(res.ok()).toBeTruthy();
-  return res.json() as Promise<{ id: number; email: string }>;
+  return res.json() as Promise<{ id: number; telegram_username: string }>;
 }
 
 test.describe('RioNexGate panel', () => {
