@@ -122,4 +122,41 @@ test.describe('Stealth page', () => {
     const destInput = page.getByTestId('reality-dest');
     await expect(destInput).not.toHaveValue('');
   });
+
+  test('stealth page shows AmneziaWG and Hysteria2 sections', async ({ page }) => {
+    await page.goto('/stealth');
+    await expect(page.getByText('AmneziaWG (UDP reserve)')).toBeVisible();
+    await expect(page.getByText('Hysteria2 (UDP reserve)')).toBeVisible();
+  });
+
+  test('protocols endpoint lists hysteria2 and amneziawg', async ({ request }) => {
+    const res = await request.get(`${backendBase}/protocols`, {
+      headers: { 'X-API-Key': API_KEY },
+    });
+    expect(res.ok()).toBeTruthy();
+    const body = (await res.json()) as { protocols: string[] };
+    expect(body.protocols).toContain('hysteria2');
+    expect(body.protocols).toContain('amneziawg');
+  });
+});
+
+test.describe('Link modal protocols', () => {
+  test.beforeEach(async ({ request, page }) => {
+    await createTestUser(request);
+    await page.goto('/login');
+    await page.getByPlaceholder('API key').fill(API_KEY);
+    await page.getByRole('button', { name: 'Login' }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('link modal offers Hysteria2 and AmneziaWG', async ({ page }) => {
+    await page.goto('/users');
+    await page.getByRole('button', { name: 'Link' }).first().click();
+
+    const select = page.locator('select');
+    await expect(select).toBeVisible();
+    const options = await select.locator('option').allTextContents();
+    expect(options).toContain('Hysteria2');
+    expect(options).toContain('AmneziaWG');
+  });
 });
