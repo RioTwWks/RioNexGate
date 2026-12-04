@@ -61,7 +61,9 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  animation: fade-up 0.35s ease-out both;
+  /* No `both` fill-mode: a retained `translateY(0)` transform turns `.page` into
+     a containing block for `position: fixed` descendants and clips the modals. */
+  animation: fade-up 0.35s ease-out;
 }
 
 .page-header {
@@ -73,6 +75,7 @@ textarea:focus {
 @media (min-width: 640px) {
   .page-header {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
   }
@@ -82,6 +85,7 @@ textarea:focus {
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
+  overflow-wrap: break-word;
 }
 
 @media (min-width: 640px) {
@@ -94,6 +98,7 @@ textarea:focus {
   margin-top: 0.25rem;
   font-size: 0.875rem;
   color: var(--muted);
+  overflow-wrap: break-word;
 }
 
 .card,
@@ -417,7 +422,7 @@ textarea:focus {
 }
 
 .animate-fade-up {
-  animation: fade-up 0.35s ease-out both;
+  animation: fade-up 0.35s ease-out;
 }
 
 .shadow-glow {

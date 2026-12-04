@@ -11,11 +11,11 @@ export function PageHeader({
 }) {
   return (
     <div className="page-header">
-      <div>
+      <div className="min-w-0">
         <h1 className="page-title">{title}</h1>
         {subtitle && <p className="page-subtitle">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
   );
 }
