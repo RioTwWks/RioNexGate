@@ -279,6 +279,10 @@ func Load() (*Config, error) {
 		cfg.Server.ClientSOCKS5Port = 10808
 	}
 
+	if err := cfg.Core.Stealth.AWG.Validate(); err != nil {
+		return nil, err
+	}
+
 	if err := ValidateAPIKey(cfg.Server.APIKey); err != nil {
 		return nil, err
 	}

@@ -1,5 +1,7 @@
 package config
 
+import "fmt"
+
 type StealthAWGConfig struct {
 	Enabled       bool   `mapstructure:"enabled"`
 	Port          int    `mapstructure:"port"`
@@ -42,4 +44,34 @@ func (a *StealthAWGConfig) ServerAddressOrDefault() string {
 func (a *StealthAWGConfig) ConfigPathOrDefault() string {
 	if a == nil || a.ConfigPath == "" { return "./data/awg/awg0.conf" }
 	return a.ConfigPath
+}
+
+// Validate checks AmneziaWG obfuscation parameters. Only enforced when the
+// inbound is enabled. Jc == 0 disables obfuscation entirely (and the template
+// omits the Jc/S1/S2/H* block); otherwise:
+//   - Jc ∈ [1,128] (jitter count)
+//   - Jmin <= Jmax, both non-negative
+//   - S1+56 != S2 — when S2 is set, it must not equal S1+56, otherwise the
+//     initiation and response handshake packets end up the same padded size
+//     and reproduce the exact fingerprint obfuscation is meant to hide.
+func (a *StealthAWGConfig) Validate() error {
+	if a == nil || !a.Enabled {
+		return nil
+	}
+	if a.Jc < 0 || a.Jc > 128 {
+		return fmt.Errorf("awg.jc must be in [0,128] (0 disables obfuscation), got %d", a.Jc)
+	}
+	if a.Jc == 0 {
+		return nil
+	}
+	if a.Jmin < 0 || a.Jmax < 0 {
+		return fmt.Errorf("awg.jmin and awg.jmax must be non-negative, got %d/%d", a.Jmin, a.Jmax)
+	}
+	if a.Jmin > a.Jmax {
+		return fmt.Errorf("awg.jmin (%d) must be <= awg.jmax (%d)", a.Jmin, a.Jmax)
+	}
+	if a.S2 != 0 && a.S1+56 == a.S2 {
+		return fmt.Errorf("awg.s1+56 (%d) must not equal awg.s2 (%d): init/response packets would share the same padded size", a.S1+56, a.S2)
+	}
+	return nil
 }

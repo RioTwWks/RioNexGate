@@ -81,9 +81,9 @@ func stealthSettingsFromConfig(s *config.StealthConfig) StealthSettingsDTO {
 	return dto
 }
 
-func applyStealthSettings(s *config.StealthConfig, dto StealthSettingsDTO) {
+func applyStealthSettings(s *config.StealthConfig, dto StealthSettingsDTO) error {
 	if s == nil {
-		return
+		return nil
 	}
 	s.Enabled = dto.Presets.XHTTPReality.Enabled || dto.Presets.VisionReality.Enabled || dto.Presets.TLS.Enabled || dto.Presets.AmneziaWG.Enabled
 	s.XHTTP.Enabled = dto.Presets.XHTTPReality.Enabled
@@ -109,6 +109,7 @@ func applyStealthSettings(s *config.StealthConfig, dto StealthSettingsDTO) {
 	if dto.Fragmentation.Length != "" { s.Fragmentation.Length = dto.Fragmentation.Length }
 	if dto.Fragmentation.Delay != "" { s.Fragmentation.Delay = dto.Fragmentation.Delay }
 	if dto.Fragmentation.MaxSplit != "" { s.Fragmentation.MaxSplit = dto.Fragmentation.MaxSplit }
+	return s.AWG.Validate()
 }
 
 func (h *Handler) GetStealthSettings(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +120,10 @@ func (h *Handler) UpdateStealthSettings(w http.ResponseWriter, r *http.Request) 
 	if err := json.NewDecoder(r.Body).Decode(&dto); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid json"); return
 	}
-	applyStealthSettings(&h.cfg.Core.Stealth, dto)
+	if err := applyStealthSettings(&h.cfg.Core.Stealth, dto); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err := h.core.Reload(); err != nil {
 		writeError(w, http.StatusInternalServerError, "settings saved but core reload failed: "+err.Error()); return
 	}
