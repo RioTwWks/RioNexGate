@@ -11,7 +11,7 @@ It supports user management, VLESS/VMess/Trojan links, QR codes, traffic limits,
 - **Dual core**: **xray**, **sing-box**, and **SkadiCore** (switch in UI / API)
 - **Users**: CRUD, traffic limits, expiry, connection links and QR codes (VLESS, VMess, Trojan)
 - **Dashboard**: aggregate traffic stats and charts
-- **Stealth / anti-DPI**: VLESS + Reality + XHTTP (`stream-one`), Vision (TCP), optional TLS, ServerHello fragmentation, AmneziaWG reserve — see [docs/stealth.md](docs/stealth.md)
+- **Stealth / anti-DPI**: VLESS + Reality + XHTTP (`stream-one`), Vision (TCP), optional TLS, ServerHello fragmentation, AmneziaWG + Hysteria2 UDP reserves — see [docs/stealth.md](docs/stealth.md)
 - **Multi-hop nodes**: entry/exit chains (e.g. RU → EU) with health checks — see [docs/multihop.md](docs/multihop.md)
 - **RioNexTunnel client API**: device registration, JSON config sync, subscription URLs, telemetry, remote commands
 - **Telegram bot** for administrators
@@ -22,7 +22,7 @@ It supports user management, VLESS/VMess/Trojan links, QR codes, traffic limits,
 
 | Guide | Description |
 |-------|-------------|
-| [Stealth / anti-DPI](docs/stealth.md) | Reality, XHTTP, Vision, TLS, fragmentation, AmneziaWG |
+| [Stealth / anti-DPI](docs/stealth.md) | Reality, XHTTP, Vision, TLS, fragmentation, AmneziaWG, Hysteria2 |
 | [Multi-hop chains](docs/multihop.md) | RU entry → EU exit topology, nodes API, credentials |
 | [docs/README.md](docs/README.md) | Documentation index (EN / RU) |
 | [OpenAPI / Swagger](http://localhost:8888/api/docs) | Interactive API reference (after `make dev`) |
@@ -94,7 +94,7 @@ Optional — start xray/sing-box cores:
 make dev-cores
 ```
 
-For stealth inbounds (host ports 443 / 8443), use the `cores` profile above. AmneziaWG reserve: `docker compose --profile awg up -d amneziawg`.
+For stealth inbounds (host ports 443 / 8443), use the `cores` profile above. Reserves: `docker compose --profile awg up -d amneziawg` and `make dev-hysteria2`.
 
 ## Web panel
 
@@ -108,7 +108,7 @@ For stealth inbounds (host ports 443 / 8443), use the `cores` profile above. Amn
 
 On 401 errors: click **Logout** or clear `localStorage` (`rionexgate_api_key`).
 
-In the link modal you can choose **VLESS**, **VMess**, or **Trojan**. With stealth enabled, use `?all=true` for multi-profile links.
+In the link modal you can choose **VLESS**, **VMess**, **Trojan**, **Hysteria2**, or **AmneziaWG**. With stealth enabled, use `?all=true` for multi-profile links.
 
 ## RioNexTunnel client API
 
@@ -151,6 +151,7 @@ The `core.stealth` section in `backend/config.yaml` enables DPI-resistant preset
 - **VLESS + Reality + Vision** (TCP) on port **8443**
 - Optional **VLESS + TLS** on a non-standard port
 - Optional **AmneziaWG** UDP reserve
+- Optional **Hysteria2** QUIC/UDP reserve (Salamander obfuscation)
 
 Details: [docs/stealth.md](docs/stealth.md) · [docs/stealth.ru.md](docs/stealth.ru.md)
 
@@ -194,6 +195,7 @@ curl -H "X-API-Key: YOUR_KEY" "http://localhost:8888/api/users/1/link?all=true"
 | `make dev-cores` | Start xray-core (profile `cores`) |
 | `make dev-cores-singbox` | Start sing-box |
 | `make dev-cores-skadi` | Start SkadiCore ([RioTwWks/SkadiCore](https://github.com/RioTwWks/SkadiCore)) |
+| `make dev-hysteria2` | Start Hysteria2 (profile `hysteria2`, UDP/443) |
 | `make dev-local` | Hint for running without Docker |
 | `make migrate` | Run DB migration in backend container |
 | `make docker-doctor` | Docker diagnostics |
@@ -348,7 +350,7 @@ curl -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users
 | GET | `/protocols` | Supported link protocols |
 | GET/POST | `/users` | List / create users |
 | GET/PUT/DELETE | `/users/{id}` | User CRUD |
-| GET | `/users/{id}/link?proto=vless\|vmess\|trojan` | Connection string |
+| GET | `/users/{id}/link?proto=vless\|vmess\|trojan\|hysteria2\|amneziawg` | Connection string |
 | GET | `/users/{id}/profiles` | Stealth transport profiles |
 | GET | `/users/{id}/qr` | QR code (PNG) |
 | GET/DELETE | `/users/{id}/devices/...` | RioNexTunnel devices |

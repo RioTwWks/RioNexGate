@@ -12,6 +12,7 @@ RioNexGate генерирует конфигурации Xray-core и sing-box, 
 | Запасной | VLESS + Reality + Vision (TCP) | 8443 | iOS и клиенты без XHTTP |
 | Мобильный | VLESS + TLS (опционально) | настраивается | Последний вариант; включите `mux` на клиенте (concurrency 8) |
 | Резерв | AmneziaWG (опционально) | 51820 | UDP-запас, когда стек Xray заблокирован |
+| Резерв | Hysteria2 (опционально) | 443 (UDP) | QUIC/UDP-запас с обфускацией Salamander |
 
 Каждый активный пользователь получает **по одной ссылке на каждый включённый inbound** для fallback в подписке.
 
@@ -45,6 +46,20 @@ core:
     vision:
       enabled: true
       port: 8443
+    awg:
+      enabled: false
+      port: 51820
+      jc: 4
+      jmin: 40
+      jmax: 70
+      s1: 84
+      s2: 0
+    hysteria2:
+      enabled: false
+      port: 443           # UDP — сосуществует с Xray TCP/443
+      obfs_password: "long-random-salamander-password"
+      cert_path: "./data/hysteria2/cert.pem"   # авто-генерация, если файла нет
+      key_path: "./data/hysteria2/key.pem"
 ```
 
 ### Reality keypair
@@ -105,8 +120,10 @@ Docker фиксирует Xray через `XRAY_VERSION` (по умолчани�
 - **XHTTP**: `type=xhttp`, `security=reality`, `pbk`, `sid`, `fp`, `path`, `mode=stream-one`
 - **Vision**: `flow=xtls-rprx-vision`, `security=reality`, `type=tcp`
 - **TLS**: `security=tls`, `sni`, `alpn`
+- **Hysteria2**: `hysteria2://user:pass@host:443/?obfs=salamander&obfs-password=…&insecure=1`
+- **AmneziaWG**: URI `awg://` (base64 клиентского INI)
 
-Подписка (`GET /api/subscription/{token}`): base64 со ссылками через перевод строки (плюс `awg://` при включённом AWG).
+Подписка (`GET /api/subscription/{token}`): base64 со ссылками через перевод строки (плюс `awg://` и `hysteria2://` при включённых резервах).
 
 ### RioNexTunnel `GET /api/client/config`
 
@@ -135,6 +152,7 @@ Docker фиксирует Xray через `XRAY_VERSION` (по умолчани�
 - [ ] `dest` доступен с сервера (`curl -vI` или тест в панели)
 - [ ] XHTTP `mode` = `stream-one`
 - [ ] Порты 443 и 8443 слушают (`ss -tlnp | grep -E '443|8443'`)
+- [ ] Hysteria2 (если включён): задан `obfs_password` и UDP/443 слушает (`ss -ulnp | grep 443`)
 - [ ] `xray run -test -c data/xray/config.json` проходит
 - [ ] Каждый inbound проверен с реального клиента на staging
 - [ ] Зафиксирован `XRAY_VERSION`; перед обновлением читайте release notes Xray
@@ -154,6 +172,7 @@ Docker фиксирует Xray через `XRAY_VERSION` (по умолчани�
 | Статическая структура Reality cert | Разнообразный `dest`; следите за опциями имперсонации upstream |
 | Блокировка одного транспорта | Несколько inbound + мульти-ссылочная подписка |
 | Блокировка стека Xray | Опциональный UDP-резерв AmneziaWG |
+| Блокировка/троттлинг QUIC/UDP | Опциональный UDP-резерв Hysteria2 (Salamander) |
 
 ## Обновление Xray-core
 
@@ -174,9 +193,45 @@ Docker фиксирует Xray через `XRAY_VERSION` (по умолчани�
 
 Подписка добавляет строку `awg://`; API profiles возвращает сырой INI в поле `config`.
 
+### Параметры обфускации
+
+`Jc` / `Jmin` / `Jmax` / `S1` / `S2` управляют обфускацией от DPI. Панель валидирует их при сохранении (и при старте):
+
+- `Jc` ∈ [0,128] — число jitter-пакетов; `0` полностью отключает обфускацию.
+- `Jmin` ≤ `Jmax`, оба ≥ 0 — интервал jitter в мс.
+- `S1` — паддинг init, `S2` — паддинг response. **`S1 + 56` НЕ должно равняться `S2`** (иначе init/response получают одинаковый паддинг-размер и воспроизводят фингерпринт, который обфускация прячет). `S2 = 0` означает «без паддинга response».
+
+Дефолтные значения (`jc: 4, jmin: 40, jmax: 70, s1: 84, s2: 0`) со временем могут стать фингерпринтными — меняйте их на каждое развёртывание.
+
 ```bash
 docker compose --profile awg up -d amneziawg
 ```
+
+## Hysteria2 (UDP-резерв)
+
+Опциональный QUIC/UDP fallback с обфускацией Salamander. Запускается как отдельное ядро (нативный бинарник `HyNetworks/hysteria`) на **UDP/443** — без конфликта с Xray TCP/443 (разный L4-протокол). См. `core.stealth.hysteria2` в [`backend/config.example.yaml`](../backend/config.example.yaml).
+
+```yaml
+core:
+  stealth:
+    hysteria2:
+      enabled: true
+      port: 443           # UDP
+      obfs_password: "long-random-salamander-password"
+      cert_path: "./data/hysteria2/cert.pem"
+      key_path: "./data/hysteria2/key.pem"
+      config_path: "./data/hysteria2/config.yaml"
+```
+
+- **Auth** — per-user `userpass`: username = email пользователя, password = UUID пользователя.
+- **Обфускация** — `salamander` с заданным `obfs_password` (обязателен — без него inbound не стартует).
+- **TLS** обязателен для Hysteria2. Оставьте `cert_path`/`key_path` пустыми (или укажите отсутствующие файлы), чтобы при reload автоматически генерировалась самоподписанная пара ECDSA P-256; клиенты подключаются с `insecure=1`. Укажите свой сертификат (например, Let's Encrypt), чтобы убрать `insecure`.
+
+```bash
+make dev-hysteria2           # или: docker compose --profile hysteria2 up -d hysteria2
+```
+
+Ссылка клиента: `hysteria2://user:pass@host:443/?obfs=salamander&obfs-password=…&insecure=1`. Трафик по пользователям **пока не** поллится (статистика берётся только из Xray Stats API).
 
 ## См. также
 

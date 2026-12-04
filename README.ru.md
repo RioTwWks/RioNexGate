@@ -11,7 +11,7 @@
 - **Три ядра**: **xray**, **sing-box** и **SkadiCore** (переключение в UI / API)
 - **Пользователи**: CRUD, лимиты трафика и срока действия, ссылки и QR (VLESS, VMess, Trojan)
 - **Дашборд**: общая статистика трафика и графики
-- **Stealth / anti-DPI**: VLESS + Reality + XHTTP (`stream-one`), Vision (TCP), опциональный TLS, фрагментация ServerHello, резерв AmneziaWG — см. [docs/stealth.ru.md](docs/stealth.ru.md)
+- **Stealth / anti-DPI**: VLESS + Reality + XHTTP (`stream-one`), Vision (TCP), опциональный TLS, фрагментация ServerHello, резервы AmneziaWG + Hysteria2 (UDP) — см. [docs/stealth.ru.md](docs/stealth.ru.md)
 - **Мульти-хоп узлы**: цепочки entry/exit (например, RU → EU) с health-check — см. [docs/multihop.ru.md](docs/multihop.ru.md)
 - **Клиентский API RioNexTunnel**: регистрация устройств, синхронизация JSON-конфига, URL подписки, телеметрия, удалённые команды
 - **Telegram-бот** для администратора
@@ -22,7 +22,7 @@
 
 | Руководство | Описание |
 |-------------|----------|
-| [Stealth / anti-DPI](docs/stealth.ru.md) | Reality, XHTTP, Vision, TLS, фрагментация, AmneziaWG |
+| [Stealth / anti-DPI](docs/stealth.ru.md) | Reality, XHTTP, Vision, TLS, фрагментация, AmneziaWG, Hysteria2 |
 | [Мульти-хоп цепочки](docs/multihop.ru.md) | Топология RU entry → EU exit, API узлов, credentials |
 | [docs/README.md](docs/README.md) | Индекс документации (EN / RU) |
 | [OpenAPI / Swagger](http://localhost:8888/api/docs) | Интерактивная справка API (после `make dev`) |
@@ -94,7 +94,7 @@ make migrate
 make dev-cores
 ```
 
-Для stealth inbound (порты 443 / 8443 на хосте) используйте профиль `cores` выше. Резерв AmneziaWG: `docker compose --profile awg up -d amneziawg`.
+Для stealth inbound (порты 443 / 8443 на хосте) используйте профиль `cores` выше. Резервы: `docker compose --profile awg up -d amneziawg` и `make dev-hysteria2`.
 
 ## Веб-панель
 
@@ -108,7 +108,7 @@ make dev-cores
 
 При ошибке 401: нажмите **Logout** или очистите `localStorage` (`rionexgate_api_key`).
 
-В модальном окне ссылки можно выбрать протокол: **VLESS**, **VMess** или **Trojan**. При включённом stealth используйте `?all=true` для ссылок по всем профилям.
+В модальном окне ссылки можно выбрать протокол: **VLESS**, **VMess**, **Trojan**, **Hysteria2** или **AmneziaWG**. При включённом stealth используйте `?all=true` для ссылок по всем профилям.
 
 ## Клиентский API RioNexTunnel
 
@@ -151,6 +151,7 @@ curl -X POST http://localhost:8888/api/client/register \
 - **VLESS + Reality + Vision** (TCP) на порту **8443**
 - Опционально **VLESS + TLS** на нестандартном порту
 - Опциональный резерв **AmneziaWG** (UDP)
+- Опциональный резерв **Hysteria2** (QUIC/UDP, обфускация Salamander)
 
 Подробности: [docs/stealth.ru.md](docs/stealth.ru.md) · [docs/stealth.md](docs/stealth.md)
 
@@ -194,6 +195,7 @@ curl -H "X-API-Key: YOUR_KEY" "http://localhost:8888/api/users/1/link?all=true"
 | `make dev-cores` | Запустить xray-core (profile `cores`) |
 | `make dev-cores-singbox` | Запустить sing-box |
 | `make dev-cores-skadi` | Запустить SkadiCore ([RioTwWks/SkadiCore](https://github.com/RioTwWks/SkadiCore)) |
+| `make dev-hysteria2` | Запустить Hysteria2 (profile `hysteria2`, UDP/443) |
 | `make dev-local` | Подсказка для запуска без Docker |
 | `make migrate` | Миграция БД в контейнере backend |
 | `make docker-doctor` | Проверка Docker |
@@ -347,7 +349,7 @@ curl -H "X-API-Key: YOUR_KEY" http://localhost:8888/api/users
 | GET | `/protocols` | Поддерживаемые протоколы ссылок |
 | GET/POST | `/users` | Список / создание пользователей |
 | GET/PUT/DELETE | `/users/{id}` | CRUD |
-| GET | `/users/{id}/link?proto=vless\|vmess\|trojan` | Строка подключения |
+| GET | `/users/{id}/link?proto=vless\|vmess\|trojan\|hysteria2\|amneziawg` | Строка подключения |
 | GET | `/users/{id}/profiles` | Stealth-профили транспорта |
 | GET | `/users/{id}/qr` | QR-код (PNG) |
 | GET/DELETE | `/users/{id}/devices/...` | Устройства RioNexTunnel |
