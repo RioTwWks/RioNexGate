@@ -20,6 +20,19 @@ type NodeCredentials struct {
 	Security    string `json:"security,omitempty"`
 	Path        string `json:"path,omitempty"`
 	Mode        string `json:"mode,omitempty"`
+
+	// Hysteria2 reserve parameters for the exit side. When set, the panel
+	// emits a direct hysteria2:// link to this exit (bypassing the entry) so
+	// the reserve survives an entry-side block/outage.
+	Hysteria2Port         int    `json:"hysteria2_port,omitempty"`
+	Hysteria2ObfsPassword string `json:"hysteria2_obfs_password,omitempty"`
+	Hysteria2UUID         string `json:"hysteria2_uuid,omitempty"`
+}
+
+// Hysteria2ReserveConfigured reports whether this exit has a usable Hysteria2
+// reserve (auth identity + port present).
+func (c NodeCredentials) Hysteria2ReserveConfigured() bool {
+	return c.Hysteria2UUID != "" && c.Hysteria2Port > 0
 }
 
 func (c NodeCredentials) EncryptionOrDefault() string {

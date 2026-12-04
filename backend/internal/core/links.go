@@ -142,6 +142,22 @@ func buildHysteria2Link(host string, user models.User, h2 *config.StealthHysteri
 		user.UUID, user.UUID, host, h2.PortOrDefault(), params.Encode(), fragment)
 }
 
+// buildHysteria2ReserveLink builds a hysteria2:// URI for a multihop exit-side
+// reserve: clients connect directly to the exit host (bypassing the entry) so
+// the reserve survives an entry-side block/outage. Auth uses the exit node's
+// configured reserve UUID (shared per exit, like the relay UUID).
+func buildHysteria2ReserveLink(exit models.Node, creds models.NodeCredentials, remark string) string {
+	if !creds.Hysteria2ReserveConfigured() {
+		return ""
+	}
+	params := url.Values{}
+	params.Set("obfs", "salamander")
+	params.Set("obfs-password", creds.Hysteria2ObfsPassword)
+	params.Set("insecure", "1")
+	return fmt.Sprintf("hysteria2://%s:%s@%s:%d?%s#%s",
+		creds.Hysteria2UUID, creds.Hysteria2UUID, exit.Address, creds.Hysteria2Port, params.Encode(), url.PathEscape(remark))
+}
+
 func buildTrojanLink(host string, port int, user models.User) string {
 	params := url.Values{}
 	params.Set("allowInsecure", "1")
@@ -205,47 +221,58 @@ func GetClientLink(host string, port int, user models.User, protocol string, ste
 	}
 }
 
-// GetClientLinkProfiles returns all available stealth profiles for a user.
-// remarkBase overrides the URI fragment prefix (e.g. country label "NL"); empty uses email.
-func GetClientLinkProfiles(host string, port int, user models.User, stealth *config.StealthConfig, peer *models.WireGuardPeer, multihop *config.MultihopConfig, exit *models.Node, remarkBase string) []LinkProfile {
+// vlessProfiles emits the VLESS stealth profiles (Vision/XHTTP/TLS) only,
+// without UDP reserves. Used by multihop so reserves can be attached once
+// (hysteria2 per exit, awg once on entry) instead of duplicated per exit.
+func vlessProfiles(host string, port int, user models.User, stealth *config.StealthConfig, multihop *config.MultihopConfig, exit *models.Node, remarkBase string) []LinkProfile {
 	if remarkBase == "" {
 		remarkBase = user.Email
 	}
-	if stealth == nil || (!stealth.IsActive() && !stealth.AWGActive() && !stealth.Hysteria2Active()) {
-		return []LinkProfile{{Profile: "legacy-tcp", Transport: "tcp", Priority: 1, Port: port, Link: buildVLESSLink(host, port, user)}}
+	if stealth == nil || !stealth.IsActive() {
+		return nil
 	}
 	var profiles []LinkProfile
 	priority := 1
-	if stealth.IsActive() {
-		// Vision/TCP first: lowest latency for multihop and mobile; matches RU→EU relay transport.
-		if stealth.Vision.Enabled {
-			profiles = append(profiles, LinkProfile{
-				Profile: "vision-tcp-primary", Transport: "tcp", Priority: priority,
-				Port: stealth.Vision.Port, Tags: "vision-tcp-primary,low-latency",
-				Link: buildVLESSRealityVisionLink(host, stealth.Vision.Port, user, stealth, remarkBase),
-			})
-			priority++
-		}
-		if stealth.XHTTP.Enabled {
-			profiles = append(profiles, LinkProfile{
-				Profile: "xhttp-anti-dpi", Transport: "xhttp", Priority: priority,
-				Port: stealth.XHTTP.Port, Tags: "xhttp-anti-dpi",
-				Link: buildVLESSRealityXHTTPLink(host, stealth.XHTTP.Port, user, stealth, remarkBase),
-			})
-			priority++
-		}
-		if stealth.TLS.Enabled {
-			profiles = append(profiles, LinkProfile{
-				Profile: "tls-mobile", Transport: "tcp", Priority: priority,
-				Port: stealth.TLS.Port, Tags: "tls-mobile,mux-hint",
-				Link: buildVLESSTLSLink(host, stealth.TLS.Port, user, stealth, remarkBase),
-			})
-			priority++
-		}
+	// Vision/TCP first: lowest latency for multihop and mobile; matches RU→EU relay transport.
+	if stealth.Vision.Enabled {
+		profiles = append(profiles, LinkProfile{
+			Profile: "vision-tcp-primary", Transport: "tcp", Priority: priority,
+			Port: stealth.Vision.Port, Tags: "vision-tcp-primary,low-latency",
+			Link: buildVLESSRealityVisionLink(host, stealth.Vision.Port, user, stealth, remarkBase),
+		})
+		priority++
 	}
+	if stealth.XHTTP.Enabled {
+		profiles = append(profiles, LinkProfile{
+			Profile: "xhttp-anti-dpi", Transport: "xhttp", Priority: priority,
+			Port: stealth.XHTTP.Port, Tags: "xhttp-anti-dpi",
+			Link: buildVLESSRealityXHTTPLink(host, stealth.XHTTP.Port, user, stealth, remarkBase),
+		})
+		priority++
+	}
+	if stealth.TLS.Enabled {
+		profiles = append(profiles, LinkProfile{
+			Profile: "tls-mobile", Transport: "tcp", Priority: priority,
+			Port: stealth.TLS.Port, Tags: "tls-mobile,mux-hint",
+			Link: buildVLESSTLSLink(host, stealth.TLS.Port, user, stealth, remarkBase),
+		})
+		priority++
+	}
+	return omitXHTTPProfilesForMultihop(profiles, multihop, exit)
+}
+
+// entryReserveProfiles appends the UDP reserves that live on the entry server
+// (AWG + Hysteria2) for non-multihop output. Returns the profiles and the next
+// priority value.
+func entryReserveProfiles(host string, user models.User, stealth *config.StealthConfig, peer *models.WireGuardPeer, priority int) ([]LinkProfile, int) {
+	if stealth == nil {
+		return nil, priority
+	}
+	var profiles []LinkProfile
 	if stealth.AWGActive() && peer != nil {
 		ini := BuildAWGClientConfig(host, &stealth.AWG, peer)
 		profiles = append(profiles, LinkProfile{Profile: "awg-udp-reserve", Transport: "awg", Priority: priority, Port: stealth.AWG.PortOrDefault(), Tags: "awg-reserve,udp", Link: BuildAWGURILink(ini), Config: ini})
+		priority++
 	}
 	if stealth.Hysteria2Active() {
 		profiles = append(profiles, LinkProfile{
@@ -255,14 +282,31 @@ func GetClientLinkProfiles(host string, port int, user models.User, stealth *con
 		})
 		priority++
 	}
+	return profiles, priority
+}
+
+// GetClientLinkProfiles returns all available stealth profiles for a user.
+// remarkBase overrides the URI fragment prefix (e.g. country label "NL"); empty uses email.
+func GetClientLinkProfiles(host string, port int, user models.User, stealth *config.StealthConfig, peer *models.WireGuardPeer, multihop *config.MultihopConfig, exit *models.Node, remarkBase string) []LinkProfile {
+	if remarkBase == "" {
+		remarkBase = user.Email
+	}
+	if stealth == nil || (!stealth.IsActive() && !stealth.AWGActive() && !stealth.Hysteria2Active()) {
+		return []LinkProfile{{Profile: "legacy-tcp", Transport: "tcp", Priority: 1, Port: port, Link: buildVLESSLink(host, port, user)}}
+	}
+	profiles := vlessProfiles(host, port, user, stealth, multihop, exit, remarkBase)
+	reserves, _ := entryReserveProfiles(host, user, stealth, peer, len(profiles)+1)
+	profiles = append(profiles, reserves...)
 	if len(profiles) == 0 {
 		return []LinkProfile{{Profile: "legacy-tcp", Transport: "tcp", Priority: 1, Port: port, Link: buildVLESSLink(host, port, user)}}
 	}
-	return omitXHTTPProfilesForMultihop(profiles, multihop, exit)
+	return profiles
 }
 
 // GetClientLinkProfilesForExits emits transport profiles for each exit assignment so a
 // single subscription can list countries (NL, DE, …) as selectable servers.
+// For multihop, Hysteria2 reserves point at each exit host (direct EU, bypassing
+// the entry) and the AWG reserve is attached once on the entry host.
 func GetClientLinkProfilesForExits(host string, port int, user models.User, stealth *config.StealthConfig, peer *models.WireGuardPeer, multihop *config.MultihopConfig, assignments []models.UserExitAssignment) []LinkProfile {
 	if len(assignments) == 0 {
 		return GetClientLinkProfiles(host, port, user, stealth, peer, multihop, nil, user.Email)
@@ -280,20 +324,41 @@ func GetClientLinkProfilesForExits(host string, port int, user models.User, stea
 			remark = label
 		}
 		exit := a.Node
-		profiles := GetClientLinkProfiles(host, port, client, stealth, peer, multihop, &exit, remark)
+		slug := models.ExitSlug(a.Node)
+		profiles := vlessProfiles(host, port, client, stealth, multihop, &exit, remark)
 		for _, p := range profiles {
 			p.Priority = priority
 			if multi {
 				if p.Tags != "" {
-					p.Tags = p.Tags + "," + models.ExitSlug(a.Node)
+					p.Tags = p.Tags + "," + slug
 				} else {
-					p.Tags = models.ExitSlug(a.Node)
+					p.Tags = slug
 				}
-				p.Profile = models.ExitSlug(a.Node) + "-" + p.Profile
+				p.Profile = slug + "-" + p.Profile
 			}
 			all = append(all, p)
 			priority++
 		}
+		if creds := exit.ParsedCredentials(); creds.Hysteria2ReserveConfigured() {
+			if link := buildHysteria2ReserveLink(exit, creds, remark); link != "" {
+				profile := "hysteria2-reserve"
+				tags := "hysteria2-reserve,udp"
+				if multi {
+					profile = slug + "-" + profile
+					tags = tags + "," + slug
+				}
+				all = append(all, LinkProfile{
+					Profile: profile, Transport: "hysteria2", Priority: priority,
+					Port: creds.Hysteria2Port, Tags: tags, Link: link,
+				})
+				priority++
+			}
+		}
+	}
+	// AWG reserve: once on the entry (RU). Per-user WireGuard keys live on the entry panel.
+	if stealth != nil && stealth.AWGActive() && peer != nil {
+		ini := BuildAWGClientConfig(host, &stealth.AWG, peer)
+		all = append(all, LinkProfile{Profile: "awg-udp-reserve", Transport: "awg", Priority: priority, Port: stealth.AWG.PortOrDefault(), Tags: "awg-reserve,udp", Link: BuildAWGURILink(ini), Config: ini})
 	}
 	return all
 }
