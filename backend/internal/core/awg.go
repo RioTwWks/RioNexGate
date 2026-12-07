@@ -78,6 +78,22 @@ func BuildAWGURILink(ini string) string {
 	return "awg://" + base64.URLEncoding.EncodeToString([]byte(ini))
 }
 
+// ResolveAWGSubnet returns the subnet to allocate a WireGuard peer from: the
+// entry AWG subnet when the entry reserve is enabled, otherwise the first exit
+// node's AWG reserve subnet. ok is false when no AWG reserve is configured
+// anywhere for this user (so no peer should be allocated).
+func ResolveAWGSubnet(stealth *config.StealthConfig, exits []models.UserExitAssignment) (string, bool) {
+	if stealth != nil && stealth.AWGActive() {
+		return stealth.AWG.SubnetOrDefault(), true
+	}
+	for _, a := range exits {
+		if creds := a.Node.ParsedCredentials(); creds.AWGReserveConfigured() {
+			return creds.AWGSubnet, true
+		}
+	}
+	return "", false
+}
+
 // AWGConfigFromNodeCredentials converts exit-node AWG reserve credentials into
 // a StealthAWGConfig so the existing BuildAWGServerConfig / BuildAWGClientConfig
 // can be reused for the exit-side reserve (manual export workflow).

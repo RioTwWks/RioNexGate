@@ -115,3 +115,29 @@ func TestAWGConfigFromNodeCredentials(t *testing.T) {
 		t.Fatal("expected nil for empty credentials")
 	}
 }
+
+func TestResolveAWGSubnet(t *testing.T) {
+	// No reserves anywhere → no subnet.
+	if _, ok := ResolveAWGSubnet(nil, nil); ok {
+		t.Fatal("expected no subnet")
+	}
+	// Entry AWG enabled → entry subnet wins.
+	entry := testStealthConfig()
+	entry.AWG = *testAWGConfig()
+	if s, ok := ResolveAWGSubnet(entry, nil); !ok || s != "10.8.0.0/24" {
+		t.Fatalf("expected entry subnet, got %q ok=%v", s, ok)
+	}
+	// Entry AWG off, exit has AWG reserve → exit subnet.
+	exit := models.Node{Role: models.NodeRoleExit, Active: true,
+		Credentials: `{"awg_port":51820,"awg_server_private_key":"spk","awg_server_public_key":"spub","awg_subnet":"10.9.0.0/24"}`}
+	exits := []models.UserExitAssignment{{Node: exit}}
+	s, ok := ResolveAWGSubnet(testStealthConfig(), exits)
+	if !ok || s != "10.9.0.0/24" {
+		t.Fatalf("expected exit subnet, got %q ok=%v", s, ok)
+	}
+	// Exit without AWG reserve → no subnet.
+	plain := models.Node{Role: models.NodeRoleExit, Active: true}
+	if _, ok := ResolveAWGSubnet(testStealthConfig(), []models.UserExitAssignment{{Node: plain}}); ok {
+		t.Fatal("expected no subnet for exit without AWG reserve")
+	}
+}

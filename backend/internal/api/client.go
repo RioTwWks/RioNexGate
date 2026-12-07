@@ -205,8 +205,8 @@ func (h *Handler) buildClientConfig(user *models.User) (*core.ClientConfig, erro
 	entry, _ := h.db.ResolveUserEntryNode(user)
 	exits, _ := h.db.ListUserExitAssignments(user.ID)
 	var peer *models.WireGuardPeer
-	if h.cfg.Core.Stealth.AWGActive() {
-		peer, _ = h.db.EnsureWireGuardPeer(user.ID, h.cfg.Core.Stealth.AWG.SubnetOrDefault())
+	if subnet, ok := core.ResolveAWGSubnet(&h.cfg.Core.Stealth, exits); ok {
+		peer, _ = h.db.EnsureWireGuardPeer(user.ID, subnet)
 	}
 	return core.BuildClientConfig(
 		h.cfg.Core.PublicHost,
@@ -352,8 +352,8 @@ func (h *Handler) GetSubscription(w http.ResponseWriter, r *http.Request) {
 	entry, _ := h.db.ResolveUserEntryNode(user)
 	exits, _ := h.db.ListUserExitAssignments(user.ID)
 	var peer *models.WireGuardPeer
-	if h.cfg.Core.Stealth.AWGActive() {
-		peer, _ = h.db.EnsureWireGuardPeer(user.ID, h.cfg.Core.Stealth.AWG.SubnetOrDefault())
+	if subnet, ok := core.ResolveAWGSubnet(&h.cfg.Core.Stealth, exits); ok {
+		peer, _ = h.db.EnsureWireGuardPeer(user.ID, subnet)
 	}
 	payload := core.BuildSubscriptionBase64Graceful(
 		h.cfg.Core.PublicHost,

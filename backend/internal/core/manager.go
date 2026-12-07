@@ -317,8 +317,8 @@ func (m *manager) GetClientLinkProfiles(userID string) ([]LinkProfile, error) {
 	ep := m.clientEndpoint(*user)
 	exits, _ := m.db.ListUserExitAssignments(user.ID)
 	var peer *models.WireGuardPeer
-	if m.cfg.Core.Stealth.AWGActive() {
-		peer, _ = m.db.EnsureWireGuardPeer(user.ID, m.cfg.Core.Stealth.AWG.SubnetOrDefault())
+	if subnet, ok := ResolveAWGSubnet(&m.cfg.Core.Stealth, exits); ok {
+		peer, _ = m.db.EnsureWireGuardPeer(user.ID, subnet)
 	}
 	profiles := GetClientLinkProfilesForExits(ep.Host, ep.Port, *user, &m.cfg.Core.Stealth, peer, &m.cfg.Core.Multihop, exits)
 	if IsSkadiCore(m.Type()) {
