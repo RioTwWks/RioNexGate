@@ -113,9 +113,18 @@ func AWGConfigFromNodeCredentials(creds models.NodeCredentials) *config.StealthA
 		Jmax:          creds.AWGJmax,
 		S1:            creds.AWGS1,
 		S2:            creds.AWGS2,
-		H1:            creds.AWGH1,
-		H2:            creds.AWGH2,
-		H3:            creds.AWGH3,
-		H4:            creds.AWGH4,
+		// Zero H values are rejected by amneziawg-go ("Invalid argument"),
+		// so fall back to the same defaults the entry AWG uses.
+		H1: awgHOrDefault(creds.AWGH1, 1286472620),
+		H2: awgHOrDefault(creds.AWGH2, 2995958389),
+		H3: awgHOrDefault(creds.AWGH3, 641212874),
+		H4: awgHOrDefault(creds.AWGH4, 3523276991),
 	}
+}
+
+func awgHOrDefault(v, def int64) int64 {
+	if v == 0 {
+		return def
+	}
+	return v
 }
