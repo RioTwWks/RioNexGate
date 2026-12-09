@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,7 +21,7 @@ type Manager interface {
 	GetStats(userID string) (float64, error)
 	GetClientLink(userID string, protocol string) (string, error)
 	GetClientLinkProfiles(userID string) ([]LinkProfile, error)
-	GetNodeAWGConfig(nodeID uint) ([]byte, error)
+	GetNodeAWGConfig(nodeID uint, preset string) ([]byte, error)
 	Type() string
 	SetType(t string) error
 	StartStatsCollector(ctx context.Context)
@@ -241,10 +242,11 @@ func (m *manager) reloadHysteria2Config(users []models.User) error {
 	return writeConfigAtomic(p, data)
 }
 
-// GetNodeAWGConfig builds the awg0.conf for an exit node's AWG reserve so the
-// admin can copy it to the exit server (manual export). Reuses the per-user
-// WireGuard identity so clients keep the same keys across entry and exits.
-func (m *manager) GetNodeAWGConfig(nodeID uint) ([]byte, error) {
+// GetNodeAWGConfig builds the awg0.conf for an exit node's AWG reserve preset so
+// the admin can copy it to the exit server (manual export). preset selects which
+// preset to emit: empty or a tag (e.g. "mobile") or a 0-based index. Reuses the
+// per-user WireGuard identity so clients keep the same keys across presets.
+func (m *manager) GetNodeAWGConfig(nodeID uint, preset string) ([]byte, error) {
 	node, err := m.db.GetNode(nodeID)
 	if err != nil {
 		return nil, err
@@ -252,9 +254,13 @@ func (m *manager) GetNodeAWGConfig(nodeID uint) ([]byte, error) {
 	if node.Role != models.NodeRoleExit {
 		return nil, fmt.Errorf("node %d is not an exit node", nodeID)
 	}
-	awg := AWGConfigFromNodeCredentials(node.ParsedCredentials())
-	if awg == nil {
+	reserves := node.ParsedCredentials().AWGReserveList()
+	if len(reserves) == 0 {
 		return nil, fmt.Errorf("node %d has no AWG reserve configured", nodeID)
+	}
+	awg := pickAWGReserve(reserves, preset)
+	if awg == nil {
+		return nil, fmt.Errorf("node %d has no AWG preset %q", nodeID, preset)
 	}
 	assignments, err := m.db.ListExitAssignmentsForNode(nodeID)
 	if err != nil {
@@ -278,6 +284,23 @@ func (m *manager) GetNodeAWGConfig(nodeID uint) ([]byte, error) {
 		return nil, err
 	}
 	return BuildAWGServerConfig(awg, users, peers)
+}
+
+// pickAWGReserve selects a preset by tag or 0-based index; empty selects the
+// first preset. Returns nil when nothing matches.
+func pickAWGReserve(reserves []models.AWGReserveCredentials, preset string) *config.StealthAWGConfig {
+	if preset == "" {
+		return AWGConfigFromReserve(reserves[0])
+	}
+	if idx, err := strconv.Atoi(preset); err == nil && idx >= 0 && idx < len(reserves) {
+		return AWGConfigFromReserve(reserves[idx])
+	}
+	for _, r := range reserves {
+		if r.Tag == preset {
+			return AWGConfigFromReserve(r)
+		}
+	}
+	return nil
 }
 
 func (m *manager) GetStats(userID string) (float64, error) {

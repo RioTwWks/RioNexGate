@@ -135,14 +135,14 @@ func (h *Handler) GetNode(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetNodeAWGConfig returns the generated awg0.conf for an exit node's AmneziaWG
-// reserve, for manual copy to the exit server.
+// reserve preset (?preset=<tag-or-index>), for manual copy to the exit server.
 func (h *Handler) GetNodeAWGConfig(w http.ResponseWriter, r *http.Request) {
 	node, err := h.getNodeParam(r)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "node not found")
 		return
 	}
-	cfg, err := h.core.GetNodeAWGConfig(node.ID)
+	cfg, err := h.core.GetNodeAWGConfig(node.ID, r.URL.Query().Get("preset"))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
