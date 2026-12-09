@@ -355,10 +355,13 @@ func GetClientLinkProfilesForExits(host string, port int, user models.User, stea
 				priority++
 			}
 		}
-		if creds.AWGReserveConfigured() && peer != nil {
-			if awg := AWGConfigFromNodeCredentials(creds); awg != nil {
+		for _, r := range creds.AWGReserveList() {
+			if awg := AWGConfigFromReserve(r); awg != nil && peer != nil {
 				ini := BuildAWGClientConfig(exit.Address, awg, peer)
 				profile := "awg-udp-reserve"
+				if r.Tag != "" {
+					profile = r.Tag
+				}
 				tags := "awg-reserve,udp"
 				if multi {
 					profile = slug + "-" + profile

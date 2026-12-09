@@ -147,10 +147,10 @@ func (m *manager) reloadAWGConfig(users []models.User, assignments []models.User
 	return m.reloadExitAWGConfigs(users, assignments)
 }
 
-// reloadExitAWGConfigs writes one awg0.conf per exit node that has AWG reserve
-// credentials. The admin copies these to the corresponding exit server (manual
-// export). Peers reuse the per-user WireGuard identity, so clients can connect
-// to either the entry or any exit with the same keys.
+// reloadExitAWGConfigs writes one awg0.conf per exit node AWG preset. The
+// admin copies these to the corresponding exit server (manual export). Peers
+// reuse the per-user WireGuard identity, so clients can connect with the same
+// keys across presets.
 func (m *manager) reloadExitAWGConfigs(users []models.User, assignments []models.UserExitAssignment) error {
 	userByID := map[uint]models.User{}
 	for _, u := range users {
@@ -163,11 +163,8 @@ func (m *manager) reloadExitAWGConfigs(users []models.User, assignments []models
 	for _, as := range byExit {
 		node := as[0].Node
 		creds := node.ParsedCredentials()
-		if !creds.AWGReserveConfigured() {
-			continue
-		}
-		awg := AWGConfigFromNodeCredentials(creds)
-		if awg == nil {
+		reserves := creds.AWGReserveList()
+		if len(reserves) == 0 {
 			continue
 		}
 		var exitUsers []models.User
@@ -177,29 +174,48 @@ func (m *manager) reloadExitAWGConfigs(users []models.User, assignments []models
 			if !ok {
 				continue
 			}
-			if _, err := m.db.EnsureWireGuardPeer(u.ID, awg.SubnetOrDefault()); err != nil {
-				return err
-			}
 			exitUsers = append(exitUsers, u)
 			ids = append(ids, u.ID)
 		}
 		if len(exitUsers) == 0 {
 			continue
 		}
+		// Ensure a peer exists for each user (subnet from the first preset).
+		if first := AWGConfigFromReserve(reserves[0]); first != nil {
+			for _, u := range exitUsers {
+				if _, err := m.db.EnsureWireGuardPeer(u.ID, first.SubnetOrDefault()); err != nil {
+					return err
+				}
+			}
+		}
 		peers, err := m.db.ListWireGuardPeersForUsers(ids)
 		if err != nil {
 			return err
 		}
-		data, err := BuildAWGServerConfig(awg, exitUsers, peers)
-		if err != nil {
-			return err
-		}
-		p := filepath.Join("./data/awg", "exit-"+node.Name+".conf")
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(p, data, 0o600); err != nil {
-			return err
+		for i, r := range reserves {
+			awg := AWGConfigFromReserve(r)
+			if awg == nil {
+				continue
+			}
+			data, err := BuildAWGServerConfig(awg, exitUsers, peers)
+			if err != nil {
+				return err
+			}
+			name := "exit-" + node.Name
+			if i > 0 {
+				tag := r.Tag
+				if tag == "" {
+					tag = fmt.Sprintf("preset%d", i+1)
+				}
+				name = "exit-" + node.Name + "-" + tag
+			}
+			p := filepath.Join("./data/awg", name+".conf")
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(p, data, 0o600); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

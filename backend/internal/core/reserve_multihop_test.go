@@ -150,3 +150,52 @@ func TestResolveAWGSubnet(t *testing.T) {
 		t.Fatal("expected no subnet for exit without AWG reserve")
 	}
 }
+
+func TestAWGReserveList(t *testing.T) {
+	// Legacy single awg_* set → one preset.
+	c := models.NodeCredentials{AWGPort: 51820, AWGServerPrivateKey: "spk"}
+	list := c.AWGReserveList()
+	if len(list) != 1 || list[0].Port != 51820 || list[0].ServerPrivateKey != "spk" {
+		t.Fatalf("expected single legacy preset, got %+v", list)
+	}
+	// Explicit awg_reserves list → all presets.
+	c2 := models.NodeCredentials{AWGReserves: []models.AWGReserveCredentials{
+		{Port: 51820, ServerPrivateKey: "spk", Tag: "default"},
+		{Port: 443, ServerPrivateKey: "spk2", Tag: "mobile"},
+	}}
+	list2 := c2.AWGReserveList()
+	if len(list2) != 2 || list2[1].Tag != "mobile" || list2[1].Port != 443 {
+		t.Fatalf("expected 2 presets, got %+v", list2)
+	}
+	// Empty → none.
+	if got := (models.NodeCredentials{}).AWGReserveList(); len(got) != 0 {
+		t.Fatalf("expected empty, got %+v", got)
+	}
+}
+
+func TestGetClientLinkProfilesForExitsAWGMultiPreset(t *testing.T) {
+	user := models.User{ID: 1, UUID: "uuid-primary", TelegramUsername: "user@example.com"}
+	stealth := testStealthConfig()
+	peer := testAWGPeer()
+	multihop := &config.MultihopConfig{Enabled: true, LocalRole: "entry"}
+	nl := models.Node{ID: 10, Name: "NL-AMS", Region: "NL", Address: "nl.example.com", Role: models.NodeRoleExit, Active: true,
+		Credentials: `{"awg_reserves":[{"port":51820,"server_private_key":"spk","server_public_key":"spub","subnet":"10.8.0.0/24","server_address":"10.8.0.1/24","tag":"default"},{"port":443,"server_private_key":"spk2","server_public_key":"spub2","subnet":"10.8.0.0/24","server_address":"10.8.0.1/24","tag":"mobile"}]}`}
+	assignments := []models.UserExitAssignment{
+		{UserExit: models.UserExit{UserID: 1, NodeID: 10, UUID: "uuid-primary"}, Node: nl},
+	}
+
+	profiles := GetClientLinkProfilesForExits("entry.ru.example", 443, user, stealth, peer, multihop, assignments)
+
+	awgCount := 0
+	for _, p := range profiles {
+		if p.Transport == "awg" {
+			awgCount++
+			if !strings.HasPrefix(p.Link, "awg://") {
+				t.Fatalf("bad awg link: %s", p.Link)
+			}
+		}
+	}
+	if awgCount != 2 {
+		t.Fatalf("expected 2 awg presets, got %d: %+v", awgCount, profiles)
+	}
+}

@@ -50,6 +50,34 @@ type NodeCredentials struct {
 	AWGH2               int64  `json:"awg_h2,omitempty"`
 	AWGH3               int64  `json:"awg_h3,omitempty"`
 	AWGH4               int64  `json:"awg_h4,omitempty"`
+
+	// AWGReserves lists additional AmneziaWG presets (e.g. a mobile preset on
+	// another port with different obfuscation). The legacy awg_* fields above
+	// act as the first preset for backwards compatibility.
+	AWGReserves []AWGReserveCredentials `json:"awg_reserves,omitempty"`
+}
+
+// AWGReserveCredentials describes a single AmneziaWG preset for an exit node.
+type AWGReserveCredentials struct {
+	Port             int    `json:"port,omitempty"`
+	ServerPrivateKey string `json:"server_private_key,omitempty"`
+	ServerPublicKey  string `json:"server_public_key,omitempty"`
+	Subnet           string `json:"subnet,omitempty"`
+	ServerAddress    string `json:"server_address,omitempty"`
+	Jc               int    `json:"jc,omitempty"`
+	Jmin             int    `json:"jmin,omitempty"`
+	Jmax             int    `json:"jmax,omitempty"`
+	S1               int    `json:"s1,omitempty"`
+	S2               int    `json:"s2,omitempty"`
+	H1               int64  `json:"h1,omitempty"`
+	H2               int64  `json:"h2,omitempty"`
+	H3               int64  `json:"h3,omitempty"`
+	H4               int64  `json:"h4,omitempty"`
+	Tag              string `json:"tag,omitempty"`
+}
+
+func (r AWGReserveCredentials) Configured() bool {
+	return r.ServerPrivateKey != "" && r.Port > 0
 }
 
 // Hysteria2ReserveConfigured reports whether this exit has a usable Hysteria2
@@ -71,6 +99,33 @@ func (c NodeCredentials) Hysteria2Addr() string {
 // (server key + port present).
 func (c NodeCredentials) AWGReserveConfigured() bool {
 	return c.AWGServerPrivateKey != "" && c.AWGPort > 0
+}
+
+// AWGReserveList returns the AWG presets for this exit: the explicit
+// awg_reserves list if present, otherwise the legacy single awg_* set.
+func (c NodeCredentials) AWGReserveList() []AWGReserveCredentials {
+	if len(c.AWGReserves) > 0 {
+		return c.AWGReserves
+	}
+	if c.AWGReserveConfigured() {
+		return []AWGReserveCredentials{{
+			Port:             c.AWGPort,
+			ServerPrivateKey: c.AWGServerPrivateKey,
+			ServerPublicKey:  c.AWGServerPublicKey,
+			Subnet:           c.AWGSubnet,
+			ServerAddress:    c.AWGServerAddress,
+			Jc:               c.AWGJc,
+			Jmin:             c.AWGJmin,
+			Jmax:             c.AWGJmax,
+			S1:               c.AWGS1,
+			S2:               c.AWGS2,
+			H1:               c.AWGH1,
+			H2:               c.AWGH2,
+			H3:               c.AWGH3,
+			H4:               c.AWGH4,
+		}}
+	}
+	return nil
 }
 
 func (c NodeCredentials) EncryptionOrDefault() string {

@@ -94,32 +94,42 @@ func ResolveAWGSubnet(stealth *config.StealthConfig, exits []models.UserExitAssi
 	return "", false
 }
 
-// AWGConfigFromNodeCredentials converts exit-node AWG reserve credentials into
-// a StealthAWGConfig so the existing BuildAWGServerConfig / BuildAWGClientConfig
-// can be reused for the exit-side reserve (manual export workflow).
-func AWGConfigFromNodeCredentials(creds models.NodeCredentials) *config.StealthAWGConfig {
-	if !creds.AWGReserveConfigured() {
+// AWGConfigFromReserve converts one AWG reserve preset into a StealthAWGConfig
+// so the existing BuildAWGServerConfig / BuildAWGClientConfig can be reused for
+// the exit-side reserve (manual export workflow).
+func AWGConfigFromReserve(r models.AWGReserveCredentials) *config.StealthAWGConfig {
+	if !r.Configured() {
 		return nil
 	}
 	return &config.StealthAWGConfig{
 		Enabled:       true,
-		Port:          creds.AWGPort,
-		Subnet:        creds.AWGSubnet,
-		ServerAddress: creds.AWGServerAddress,
-		PrivateKey:    creds.AWGServerPrivateKey,
-		PublicKey:     creds.AWGServerPublicKey,
-		Jc:            creds.AWGJc,
-		Jmin:          creds.AWGJmin,
-		Jmax:          creds.AWGJmax,
-		S1:            creds.AWGS1,
-		S2:            creds.AWGS2,
+		Port:          r.Port,
+		Subnet:        r.Subnet,
+		ServerAddress: r.ServerAddress,
+		PrivateKey:    r.ServerPrivateKey,
+		PublicKey:     r.ServerPublicKey,
+		Jc:            r.Jc,
+		Jmin:          r.Jmin,
+		Jmax:          r.Jmax,
+		S1:            r.S1,
+		S2:            r.S2,
 		// Zero H values are rejected by amneziawg-go ("Invalid argument"),
 		// so fall back to the same defaults the entry AWG uses.
-		H1: awgHOrDefault(creds.AWGH1, 1286472620),
-		H2: awgHOrDefault(creds.AWGH2, 2995958389),
-		H3: awgHOrDefault(creds.AWGH3, 641212874),
-		H4: awgHOrDefault(creds.AWGH4, 3523276991),
+		H1: awgHOrDefault(r.H1, 1286472620),
+		H2: awgHOrDefault(r.H2, 2995958389),
+		H3: awgHOrDefault(r.H3, 641212874),
+		H4: awgHOrDefault(r.H4, 3523276991),
 	}
+}
+
+// AWGConfigFromNodeCredentials returns the first AWG preset for an exit node
+// (backwards-compatible with the single awg_* credential set).
+func AWGConfigFromNodeCredentials(creds models.NodeCredentials) *config.StealthAWGConfig {
+	list := creds.AWGReserveList()
+	if len(list) == 0 {
+		return nil
+	}
+	return AWGConfigFromReserve(list[0])
 }
 
 func awgHOrDefault(v, def int64) int64 {
