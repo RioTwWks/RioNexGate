@@ -39,6 +39,36 @@ func TestBuildHysteria2ServerConfigRequiresObfs(t *testing.T) {
 	}
 }
 
+func TestBuildHysteria2ServerConfigPortRange(t *testing.T) {
+	h2 := testHysteria2Config()
+	h2.PortRange = "20000-50000"
+	out, err := BuildHysteria2ServerConfig(&h2, []models.User{{TelegramUsername: "a@b.c", UUID: "uuid-1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `listen: ":20000-50000"`) {
+		t.Fatalf("config missing port range listen:\n%s", out)
+	}
+}
+
+func TestBuildHysteria2LinkPortRange(t *testing.T) {
+	h2 := testHysteria2Config()
+	h2.PortRange = "20000-50000"
+	link := buildHysteria2Link("h.example", models.User{TelegramUsername: "a@b.c", UUID: "uuid-1"}, &h2)
+	if !strings.Contains(link, "uuid-1:uuid-1@h.example:20000-50000") {
+		t.Fatalf("link missing port range: %q", link)
+	}
+}
+
+func TestListenAddr(t *testing.T) {
+	if got := (&config.StealthHysteria2Config{Port: 443}).ListenAddr(); got != ":443" {
+		t.Fatalf("got %q", got)
+	}
+	if got := (&config.StealthHysteria2Config{Port: 443, PortRange: "20000-50000"}).ListenAddr(); got != ":20000-50000" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestBuildHysteria2Link(t *testing.T) {
 	h2 := testHysteria2Config()
 	link := buildHysteria2Link("h.example", models.User{TelegramUsername: "a@b.c", UUID: "uuid-1"}, &h2)

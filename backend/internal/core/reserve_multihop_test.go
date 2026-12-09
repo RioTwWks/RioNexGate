@@ -36,6 +36,15 @@ func TestBuildHysteria2ReserveLinkRequiresConfig(t *testing.T) {
 	}
 }
 
+func TestBuildHysteria2ReserveLinkPortRange(t *testing.T) {
+	exit := models.Node{Address: "nl.example.com", Role: models.NodeRoleExit,
+		Credentials: `{"hysteria2_port_range":"20000-50000","hysteria2_obfs_password":"obfs-secret","hysteria2_uuid":"reserve-uuid"}`}
+	link := buildHysteria2ReserveLink(exit, exit.ParsedCredentials(), "NL")
+	if !strings.Contains(link, "reserve-uuid:reserve-uuid@nl.example.com:20000-50000") {
+		t.Fatalf("link missing port range: %q", link)
+	}
+}
+
 func TestGetClientLinkProfilesForExitsHysteria2Reserve(t *testing.T) {
 	user := models.User{ID: 1, UUID: "uuid-primary", TelegramUsername: "user@example.com"}
 	stealth := testStealthConfig()

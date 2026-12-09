@@ -1,11 +1,16 @@
 package config
 
+import "strconv"
+
 // StealthHysteria2Config holds the settings for the Hysteria2 UDP reserve
 // inbound. Unlike Reality presets it does not require a Reality keypair — it
 // runs as a separate core alongside Xray/sing-box on a UDP port (default 443).
 type StealthHysteria2Config struct {
 	Enabled bool `mapstructure:"enabled"`
 	Port    int  `mapstructure:"port"`
+	// PortRange, when set (e.g. "20000-50000"), enables Hysteria2 port hopping:
+	// the server listens on a UDP port range and clients hop across it.
+	PortRange string `mapstructure:"port_range"`
 	// ObfsPassword is the Salamander obfuscation password. Empty disables the
 	// inbound (obfs is mandatory to look like HTTPS traffic).
 	ObfsPassword string `mapstructure:"obfs_password"`
@@ -31,6 +36,15 @@ func (h *StealthHysteria2Config) PortOrDefault() int {
 		return 443
 	}
 	return h.Port
+}
+
+// ListenAddr returns the listen spec for the server config: ":<port>" or
+// ":<port-range>" when port hopping is enabled.
+func (h *StealthHysteria2Config) ListenAddr() string {
+	if h != nil && h.PortRange != "" {
+		return ":" + h.PortRange
+	}
+	return ":" + strconv.Itoa(h.PortOrDefault())
 }
 
 func (h *StealthHysteria2Config) CertPathOrDefault() string {

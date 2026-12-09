@@ -24,7 +24,7 @@ import (
 // hysteria2TemplateData is passed to hysteria2.yaml.tmpl (native Hysteria2 server
 // config, https://v2.hysteria.network/docs/getting-started/Server).
 type hysteria2TemplateData struct {
-	Port         int
+	Listen       string
 	CertPath     string
 	KeyPath      string
 	ObfsPassword string
@@ -43,7 +43,7 @@ func BuildHysteria2ServerConfig(h2 *config.StealthHysteria2Config, users []model
 		return nil, fmt.Errorf("hysteria2 obfs_password is required")
 	}
 	data := hysteria2TemplateData{
-		Port:         h2.PortOrDefault(),
+		Listen:       h2.ListenAddr(),
 		CertPath:     filepath.Base(h2.CertPathOrDefault()),
 		KeyPath:      filepath.Base(h2.KeyPathOrDefault()),
 		ObfsPassword: h2.ObfsPassword,

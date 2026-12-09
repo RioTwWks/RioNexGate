@@ -177,6 +177,10 @@ services:
     pull_policy: if_not_present
     security_opt:
       - no-new-privileges:true
+    # NET_ADMIN lets hysteria set up iptables/nftables port-range redirects for
+    # port hopping (listen: :20000-50000).
+    cap_add:
+      - NET_ADMIN
     volumes:
       - ./data/hysteria2:/config
     restart: unless-stopped

@@ -1,6 +1,9 @@
 package models
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strconv"
+)
 
 const (
 	NodeRoleEntry = "entry"
@@ -25,6 +28,7 @@ type NodeCredentials struct {
 	// emits a direct hysteria2:// link to this exit (bypassing the entry) so
 	// the reserve survives an entry-side block/outage.
 	Hysteria2Port         int    `json:"hysteria2_port,omitempty"`
+	Hysteria2PortRange    string `json:"hysteria2_port_range,omitempty"`
 	Hysteria2ObfsPassword string `json:"hysteria2_obfs_password,omitempty"`
 	Hysteria2UUID         string `json:"hysteria2_uuid,omitempty"`
 
@@ -51,7 +55,16 @@ type NodeCredentials struct {
 // Hysteria2ReserveConfigured reports whether this exit has a usable Hysteria2
 // reserve (auth identity + port present).
 func (c NodeCredentials) Hysteria2ReserveConfigured() bool {
-	return c.Hysteria2UUID != "" && c.Hysteria2Port > 0
+	return c.Hysteria2UUID != "" && (c.Hysteria2Port > 0 || c.Hysteria2PortRange != "")
+}
+
+// Hysteria2Addr returns the port spec for client links: ":<port>" or
+// ":<port-range>" when port hopping is enabled.
+func (c NodeCredentials) Hysteria2Addr() string {
+	if c.Hysteria2PortRange != "" {
+		return ":" + c.Hysteria2PortRange
+	}
+	return ":" + strconv.Itoa(c.Hysteria2Port)
 }
 
 // AWGReserveConfigured reports whether this exit has a usable AmneziaWG reserve

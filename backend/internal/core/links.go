@@ -139,8 +139,8 @@ func buildHysteria2Link(host string, user models.User, h2 *config.StealthHysteri
 	params.Set("obfs-password", h2.ObfsPassword)
 	params.Set("insecure", "1")
 	fragment := url.PathEscape(user.TelegramUsername)
-	return fmt.Sprintf("hysteria2://%s:%s@%s:%d?%s#%s",
-		user.UUID, user.UUID, host, h2.PortOrDefault(), params.Encode(), fragment)
+	return fmt.Sprintf("hysteria2://%s:%s@%s%s?%s#%s",
+		user.UUID, user.UUID, host, h2.ListenAddr(), params.Encode(), fragment)
 }
 
 // buildHysteria2ReserveLink builds a hysteria2:// URI for a multihop exit-side
@@ -155,8 +155,8 @@ func buildHysteria2ReserveLink(exit models.Node, creds models.NodeCredentials, r
 	params.Set("obfs", "salamander")
 	params.Set("obfs-password", creds.Hysteria2ObfsPassword)
 	params.Set("insecure", "1")
-	return fmt.Sprintf("hysteria2://%s:%s@%s:%d?%s#%s",
-		creds.Hysteria2UUID, creds.Hysteria2UUID, exit.Address, creds.Hysteria2Port, params.Encode(), url.PathEscape(remark))
+	return fmt.Sprintf("hysteria2://%s:%s@%s%s?%s#%s",
+		creds.Hysteria2UUID, creds.Hysteria2UUID, exit.Address, creds.Hysteria2Addr(), params.Encode(), url.PathEscape(remark))
 }
 
 func buildTrojanLink(host string, port int, user models.User) string {
